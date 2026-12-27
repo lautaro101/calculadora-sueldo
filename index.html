@@ -108,7 +108,7 @@ main{max-width:1040px;margin:0 auto;padding:8px 16px 130px}
 .sub{margin:0 0 6px;color:var(--mut);font-size:.84rem}
 .fld{margin-top:14px}
 label,.lab{display:block;margin:0 0 6px;font-size:.86rem;font-weight:600}
-input[type=text],input[type=number],input[type=month],input[type=date],input:not([type]){
+input[type=text],input[type=number],input[type=month],input[type=date],input[type=time],input[type=password],input:not([type]){
   width:100%;min-width:0;height:48px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;
   background:var(--sheet);color:var(--ink);font:400 1.02rem var(--sans);font-variant-numeric:tabular-nums}
 input:focus{border-color:var(--focus)}
@@ -302,6 +302,8 @@ input:disabled{opacity:.45}
 .cb-autoTxt{margin:8px 0 12px!important}
 .cb-autoTxt.ok{color:var(--net)}
 .cb-autoTxt.err{color:var(--desc)}
+.cb-note.ok{color:var(--net)}.cb-note.err{color:var(--desc)}
+.cb-fer .cb-set input{max-width:260px}
 
 /* ======================================================================
    ESCRITORIO (≥ 900 px): más aire, letra más grande y mejor uso del ancho.
@@ -336,7 +338,7 @@ input:disabled{opacity:.45}
   .sub{font-size:.88rem;line-height:1.5;margin-bottom:10px}
   .fld{margin-top:18px}
   label,.lab{font-size:.9rem;margin-bottom:7px}
-  input[type=text],input[type=number],input[type=month],input[type=date],input:not([type]){height:50px;padding:0 14px;border-radius:12px;font-size:1rem}
+  input[type=text],input[type=number],input[type=month],input[type=date],input[type=time],input[type=password],input:not([type]){height:50px;padding:0 14px;border-radius:12px;font-size:1rem}
   .in.pre input{padding-left:32px}
   .in.pre>span{left:14px}
   .in.suf>span{right:14px}
@@ -557,11 +559,21 @@ window.addEventListener("load", function () { setTimeout(function () { try {
         <label for="cobroN">La 2ª quincena se cobra</label>
         <select id="cobroN" aria-label="Día hábil de cobro"><option value="4">2ª quincena: 4º día hábil</option><option value="45">2ª quincena: 4º o 5º día hábil</option><option value="5">2ª quincena: 5º día hábil</option></select>
       </div>
+      <div class="cb-set">
+        <label for="avHora">Hora de los avisos</label>
+        <input type="time" id="avHora" value="09:00" aria-label="Hora de los avisos">
+      </div>
       <div class="cb-acts cobroActs">
         <button type="button" class="btn2 pri" id="cobroNoti">Activar avisos en este celu</button>
         <button type="button" class="btn2" id="cobroIcs">Avisos en mi calendario (cierre y cobro)</button>
       </div>
       <p class="cb-note" id="cobroNotiTxt"></p>
+      <details class="cb-fer" id="pushBox"><summary>Avisos con la app cerrada (Cloudflare)</summary>
+        <p>Con esto los avisos llegan al celu o a la compu a la hora que elegiste, aunque no abras la calculadora. Hace falta que la app esté publicada en Cloudflare (los pasos están en INSTRUCCIONES-CLOUDFLARE.md). En tu Cloudflare se guardan las fechas y los textos de los avisos, incluido lo que sumás en un feriado.</p>
+        <div class="cb-set"><label for="pushClave">Clave del servidor</label><input type="password" id="pushClave" autocomplete="off" placeholder="La que pusiste en Cloudflare"></div>
+        <div class="cb-acts"><button type="button" class="btn2 pri" id="pushOn">Activar</button><button type="button" class="btn2" id="pushOff" hidden>Desactivar</button></div>
+        <p class="cb-note" id="pushTxt" aria-live="polite"></p>
+      </details>
       <details class="cb-fer"><summary>Feriados que se descuentan</summary>
         <p>Sábados, domingos y feriados no cuentan para el día hábil de cobro.</p>
         <div class="cb-auto">
@@ -575,6 +587,7 @@ window.addEventListener("load", function () { setTimeout(function () { try {
     <section class="sheet">
       <div class="paper"><div id="detalle"></div></div>
       <div id="mesTotal"></div>
+      <div id="rrhhAv" aria-live="polite"></div>
       <div class="acts">
         <button type="button" class="btn" id="pdfS">Descargar recibo en PDF</button>
         <button type="button" class="btn alt" id="guardar">Guardar para el SAC</button>
@@ -1011,7 +1024,7 @@ function calcItems(items, quin, redondeo, extraDesc, per) {
     else if (dif < 0) { desc.push(["Redondeo", "", -dif, "6001", ""]); totalDesc = r2(totalDesc - dif); }
   }
   const p1 = hab.find(it => it.t === "rem" && (it.f === "cant" || it.f === "fijo")), basicoJ = p1 ? (p1.f === "cant" ? valorUnit(p1, by) : num(p1.m)) : 0;
-  return {rem, norem, desc, totalRem, totalNorem, totalDesc, neto: r2(totalRem + totalNorem - totalDesc), quin, basicoJ, montos: M, activos: new Set(act.map(x => x.id))};
+  return {rem, norem, desc, totalRem, totalNorem, totalDesc, neto: r2(totalRem + totalNorem - totalDesc), quin, basicoJ, basicoMonto: p1 ? (M[p1.id] || 0) : 0, montos: M, activos: new Set(act.map(x => x.id))};
 }
 
 // ---------- cálculo del sueldo ----------
@@ -1022,7 +1035,7 @@ function calcSueldo() {
     const otros = val("otros");
     return calcItems(S.plan.items, quin, S.cfg.redondeo, otros ? [["Adelanto / otros descuentos", "", r2(otros), "", "", ""]] : [], $("per").value);
   }
-  let baseBasica = null, basicoJ = 0;   // baseBasica: sobre qué se calculan los descuentos "sin extras" (cuota sindical)
+  let baseBasica = null, basicoJ = 0, basicoMonto = 0;   // basicoMonto: lo que corresponde de básico en este recibo, sin extras ni premios; baseBasica: sobre qué se calculan los descuentos "sin extras" (cuota sindical)
   if ($("modo").value === "hora") {
     const vh = val("vh"), n = val("hsN"), f = val("hsF"), h50 = val("hs50h"), h100 = val("hs100h");
     const base = (n + f) * vh;
@@ -1036,7 +1049,7 @@ function calcSueldo() {
     if (adic) rem.push(["Adicional de título", "", r2(adic), "721", ""]);
     if (val("antigH")) rem.push(["Antigüedad", val("antigH") + "%", r2(base * val("antigH") / 100), "730", val("antigH")]);
     baseBasica = r2(n * vh) + r2(f * vh) + r2(base * val("antigH") / 100) + r2(adic);
-    basicoJ = vh;
+    basicoJ = vh; basicoMonto = r2(n * vh);
   } else {
     const b = val("basico"), frac = quin ? 0.5 : 1, anios = val("anios");
     const antigMes = b * val("antigM") / 100 * anios, faltas = val("faltas");
@@ -1048,7 +1061,7 @@ function calcSueldo() {
     if (val("hs50m")) rem.push(["Horas extra 50%", val("hs50m") + " hs", r2(vh * 1.5 * val("hs50m")), "3", val("hs50m")]);
     if (val("hs100m")) rem.push(["Horas extra 100%", val("hs100m") + " hs", r2(vh * 2 * val("hs100m")), "", val("hs100m")]);
     baseBasica = r2(b * frac) + r2(antigMes * frac) - (faltas > 0 ? r2((b + antigMes) / 30 * faltas) : 0);
-    basicoJ = b;
+    basicoJ = b; basicoMonto = r2(b * frac);
   }
   if (val("norem")) norem.push(["Suma no remunerativa", "", r2(val("norem")), "", ""]);
   const totalRem = r2(rem.reduce((s, x) => s + x[2], 0));
@@ -1061,7 +1074,7 @@ function calcSueldo() {
     if (dif > 0) { norem.push(["Redondeo", "", dif, "6001", ""]); totalNorem = r2(totalNorem + dif); }
     else if (dif < 0) { desc.push(["Redondeo", "", -dif, "6001", ""]); totalDesc = r2(totalDesc - dif); }
   }
-  return {rem, norem, desc, totalRem, totalNorem, totalDesc, neto: r2(totalRem + totalNorem - totalDesc), quin, basicoJ};
+  return {rem, norem, desc, totalRem, totalNorem, totalDesc, neto: r2(totalRem + totalNorem - totalDesc), quin, basicoJ, basicoMonto};
 }
 
 // ---------- dibujo del recibo ----------
@@ -1091,6 +1104,8 @@ function pintarSueldo() {
     c.totalDesc, c.desc, c.neto, "Neto a cobrar");
   publicar("S", {lbl: "Neto a cobrar", per, neto: c.neto, bruto: r2(c.totalRem + c.totalNorem), desc: c.totalDesc});
   if ($("modo").value === "gen" && GEN) GEN.refrescar();
+  try { const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
+    $("rrhhAv").innerHTML = hay ? al.map(t => '<p class="aviso">' + esc(t) + "</p>").join("") : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
   const h = S.hist[$("per").value];
   $("mesTotal").innerHTML = (h && h.n1 != null && h.n2 != null)
     ? `<div class="ok">Total del mes (1ª + 2ª quincena): <b>${money(h.n1 + h.n2)}</b><br>${money(h.n1)} + ${money(h.n2)}</div>` : "";
@@ -1110,7 +1125,7 @@ $("guardar").onclick = () => {
   if ($("modo").value === "gen") { (h.snap = h.snap || {})[c.quin] = {items: clonar(S.plan.items), red: !!(perfilActual() || {}).redondeo}; }
   if (c.quin === 0 && h.snap) { delete h.snap[1]; delete h.snap[2]; }
   h.det = h.det || {};
-  h.det[c.quin] = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto};
+  h.det[c.quin] = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto, bm: c.basicoMonto};
   if (c.quin === 0) { delete h.det[1]; delete h.det[2]; }
   h.t = Date.now(); guardar(); pintarSueldo(); pintarMeses(); pintarSac();
   const ok = $("okGuardado"); ok.hidden = false;
@@ -1958,6 +1973,13 @@ function alertasDe(det, comparables) {                    // compara un cobro co
   if (det.tr && Math.abs(rt(det) - mr) > .02) out.push("Los descuentos son el " + fmt.format(rt(det) * 100) + "% del bruto y lo habitual es " + fmt.format(mr * 100) + "%.");
   return out.slice(0, 5);
 }
+function alertasConRRHH(det, comparables) {            // las alertas de siempre, más el aviso de hablar con Recursos Humanos si hay motivo
+  const al = alertasDe(det, comparables), out = al ? al.slice() : [], bajo = det.bm > 0 && det.tr < det.bm - 0.5;
+  if (bajo) out.unshift("El total remunerativo (" + money(det.tr) + ") quedó por debajo del básico que te corresponde (" + money(det.bm) + "). Las horas extras y los premios suman encima del básico, así que no debería pasar salvo que te hayan descontado días.");
+  const falta = out.some(t => /^Falta “|más bajo que lo habitual/.test(t));
+  if (bajo || falta) out.push("Hablá con Recursos Humanos: si no esperabas esto, puede faltar un premio o un adicional, o el recibo puede estar mal liquidado.");
+  return al || out.length ? out : null;
+}
 function pintarPorque(out, last) {
   const i = out.indexOf(last);
   if (i < 1) return;
@@ -1970,15 +1992,15 @@ function pintarPorque(out, last) {
       '<div class="r"><span>' + esc(c[0]) + (c[1] ? ' <span class="d">' + esc(c[1]) + '</span>' : "") + '</span><span class="a ' + (c[2] > 0 ? "up" : "dn") + '">' + signo(c[2]) + '</span></div>').join("") : "";
   }
   if (db) {
-    const al = alertasDe(db, out.slice(0, i).filter(p => p.q === last.q).map(detPunto).filter(Boolean));
+    const al = alertasConRRHH(db, out.slice(0, i).filter(p => p.q === last.q).map(detPunto).filter(Boolean));
     if (al) $("hAlert").innerHTML = al.length ? al.map(t => '<div class="aviso" style="margin-top:8px">' + esc(t) + '</div>').join("") : '<div class="ok" style="margin-top:8px">Nada raro comparado con tus últimos cobros.</div>';
   }
 }
 function alertasActuales() {                              // para revisar el recibo cargado ANTES de guardarlo
   const c = calcSueldo(), per = $("per").value, dets = [];
   Object.keys(S.hist).sort().forEach(k => { const d = (S.hist[k].det || {})[c.quin]; if (d && k !== per && k < per) dets.push(d); });
-  const det = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto};
-  return alertasDe(det, dets);
+  const det = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto, bm: c.basicoMonto};
+  return alertasConRRHH(det, dets);
 }
 
 // ---------- lector de recibos (texto de PDF o de la foto -> datos del empleado) ----------
@@ -3452,19 +3474,75 @@ $("cobroIcs").onclick = () => {
 };
 // ---------- avisos en el celu (notificaciones del navegador) ----------
 const hayNoti = () => "Notification" in window && "serviceWorker" in navigator && /^https?:$/.test(location.protocol);
-function eventosAviso() {
+function eventosAviso(largo) {   // largo: lo que se le deja al servidor (alcanza para casi un año sin abrir la app)
   const L = [];
-  proximosCobros(8).forEach(p => L.push({f: ymd(p.desde), t: "cobrás la " + cobroTitulo(p), c: "Ya podés estar cobrando: " + (p.desde.getTime() === p.hasta.getTime() ? "se paga el " + fechaLarga(p.desde) : "entre el " + fechaLarga(p.desde) + " y el " + fechaLarga(p.hasta)) + "."}));
-  proximosCierres(8).forEach(c => L.push({f: ymd(c.fecha), t: "cierra la " + cobroTitulo(c), c: "Revisá que tus horas y novedades estén cargadas."}));
-  proximosFeriados(10).filter(f => f.fecha.getDay() !== 0 && f.fecha.getDay() !== 6).forEach(f => L.push({f: ymd(f.fecha), t: "es feriado", av: [7, 3, 1], c: fechaLarga(f.fecha).replace(/^./, x => x.toUpperCase()) + ". Aprovechá ese día: " + (g => g ? "si trabajás las " + g.hs + " hs, sumás unos $" + fmtN(g.neto) + " netos." : "si trabajás, se cobra al 100%.")(ganaFeriado(f.fecha))}));
+  proximosCobros(largo ? 24 : 8).forEach(p => L.push({f: ymd(p.desde), t: "cobrás la " + cobroTitulo(p), c: "Ya podés estar cobrando: " + (p.desde.getTime() === p.hasta.getTime() ? "se paga el " + fechaLarga(p.desde) : "entre el " + fechaLarga(p.desde) + " y el " + fechaLarga(p.hasta)) + "."}));
+  proximosCierres(largo ? 26 : 8).forEach(c => L.push({f: ymd(c.fecha), t: "cierra la " + cobroTitulo(c), c: "Revisá que tus horas y novedades estén cargadas."}));
+  proximosFeriados(largo ? 20 : 10).filter(f => f.fecha.getDay() !== 0 && f.fecha.getDay() !== 6).forEach(f => L.push({f: ymd(f.fecha), t: "es feriado", av: [7, 3, 1], c: fechaLarga(f.fecha).replace(/^./, x => x.toUpperCase()) + ". Aprovechá ese día: " + (g => g ? "si trabajás las " + g.hs + " hs, sumás unos $" + fmtN(g.neto) + " netos." : "si trabajás, se cobra al 100%.")(ganaFeriado(f.fecha))}));
   return L;
+}
+// ---------- avisos con la app cerrada: los manda tu servidor de Cloudflare a la hora que elegiste ----------
+const K_PUSH = "mr_push";
+const leerP = () => { try { return JSON.parse(localStorage.getItem(K_PUSH)) || {}; } catch (e) { return {}; } };
+const guardarP = c => { try { localStorage.setItem(K_PUSH, JSON.stringify(c)); } catch (e) {} };
+const minHora = () => { const m = /^(\d{1,2}):(\d{2})$/.exec(leerP().hora || "09:00"); return m ? Math.min(+m[1], 23) * 60 + Math.min(+m[2], 59) : 540; };
+const apiPush = async (ruta, clave, cuerpo, metodo) => {
+  const r = await fetch("./api/" + ruta, {method: metodo || (cuerpo ? "POST" : "GET"), headers: {authorization: "Bearer " + clave}, body: cuerpo && JSON.stringify(cuerpo)});
+  if (!r.ok) throw new Error(r.status === 401 ? "La clave no es la misma que pusiste en Cloudflare." : r.status === 404 ? "Esta dirección no tiene el servidor de avisos. Abrí la calculadora desde la dirección de Cloudflare (termina en workers.dev)." : "El servidor de avisos no respondió (" + r.status + ").");
+  return r.json();
+};
+let pushEnviado = "", pushYa = [];
+const datosPush = s => ({sub: s.toJSON(), eventos: eventosAviso(true), ya: pushYa, min: minHora(), offset: new Date().getTimezoneOffset()});
+async function sincronizarPush(ya) {
+  if (Array.isArray(ya)) pushYa = [...new Set(pushYa.concat(ya.filter(x => typeof x === "string")))].slice(-80);   // avisos que el celu ya mostró
+  const c = leerP(); if (!c.clave || !("PushManager" in window) || !hayNoti()) return;
+  try {
+    const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!s) return;
+    const d = datosPush(s), t = JSON.stringify(d);
+    if (t !== pushEnviado) { await apiPush("push", c.clave, d); pushEnviado = t; }   // solo si cambió algo
+  } catch (e) { /* sin internet o servidor caído: se reintenta en el próximo cambio */ }
 }
 async function mandarAvisos() {
   if (!hayNoti() || Notification.permission !== "granted") return;
   try {
-    const reg = await navigator.serviceWorker.ready; (reg.active || navigator.serviceWorker.controller).postMessage({tipo: "avisos", eventos: eventosAviso()});
+    const reg = await navigator.serviceWorker.ready, sw = reg.active || navigator.serviceWorker.controller;
+    // el service worker contesta cuáles avisos ya mostró; así el servidor no manda el mismo otra vez (si no contesta en 3 s, se sigue igual)
+    const ya = await new Promise(ok => {
+      if (typeof MessageChannel !== "function") { sw.postMessage({tipo: "avisos", eventos: eventosAviso(), min: minHora()}); return ok([]); }
+      const ch = new MessageChannel(); let listo = false;
+      const fin = v => { if (listo) return; listo = true; clearTimeout(t); try { ch.port1.close(); } catch (e) {} ok(v); };
+      const t = setTimeout(() => fin([]), 3000);
+      ch.port1.onmessage = m => fin(m.data && Array.isArray(m.data.ya) ? m.data.ya : []);
+      sw.postMessage({tipo: "avisos", eventos: eventosAviso(), min: minHora()}, [ch.port2]);
+    });
+    sincronizarPush(ya);
     if (reg.periodicSync) { try { await reg.periodicSync.register("avisos", {minInterval: 12 * 3600 * 1000}); } catch (e) {} }
   } catch (e) {}
+}
+async function activarPush() {
+  const clave = $("pushClave").value.trim();
+  if (!hayNoti() || !("PushManager" in window)) throw new Error(/iphone|ipad|ipod/i.test(navigator.userAgent) ? "En iPhone, primero agregá la app a la pantalla de inicio y abrila desde ese ícono." : "Este navegador no permite avisos con la app cerrada. Probá con Chrome.");
+  if (!clave) throw new Error("Escribí la clave del servidor.");
+  if (Notification.permission !== "granted" && await Notification.requestPermission() !== "granted") throw new Error("Los avisos quedaron bloqueados. Activalos en los permisos del sitio y probá de nuevo.");
+  const {publica} = await apiPush("clave", clave);
+  const bytes = Uint8Array.from(atob(publica.replace(/-/g, "+").replace(/_/g, "/")), x => x.charCodeAt(0));
+  const reg = await navigator.serviceWorker.ready, vieja = await reg.pushManager.getSubscription(); if (vieja) await vieja.unsubscribe().catch(() => {});
+  const s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes});
+  guardarP(Object.assign(leerP(), {clave})); pushEnviado = "";
+  const d = datosPush(s); await apiPush("push", clave, d); pushEnviado = JSON.stringify(d);
+  await apiPush("probar", clave, {sub: s.toJSON()});
+}
+async function desactivarPush() {
+  const c = leerP();
+  try { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { if (c.clave) await apiPush("push", c.clave, {sub: s.toJSON()}, "DELETE").catch(() => {}); await s.unsubscribe(); } } catch (e) {}
+  delete c.clave; guardarP(c); pushEnviado = "";
+}
+function pintarPush(msg, tipo) {
+  const c = leerP(), t = $("pushTxt"), on = !!c.clave; if (!t) return;
+  $("pushOff").hidden = !on; $("pushOn").textContent = on ? "Guardar y probar" : "Activar"; if (on && !$("pushClave").value) $("pushClave").value = c.clave;
+  t.className = "cb-note" + (tipo ? " " + tipo : "");
+  t.textContent = (msg ? msg + " " : "") + (on ? "Activos: te aviso a las " + (c.hora || "09:00") + ", aunque la app esté cerrada. En la compu hace falta que el navegador (o la app instalada) esté abierto en segundo plano."
+    : "Todavía no están activados. Primero publicá la app en Cloudflare, después escribí la clave y tocá Activar.");
 }
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), esAnd = /android/i.test(navigator.userAgent);
 function pintarNoti(msg) {
@@ -3479,7 +3557,7 @@ function pintarNoti(msg) {
   const p = Notification.permission;
   b.hidden = p === "denied";
   b.textContent = p === "granted" ? "Probar un aviso" : "Activar avisos en este celu";
-  const base = p === "granted" ? "Avisos activados. Te aviso el día antes y el mismo día del cierre y del cobro, y 7, 3 y 1 día antes de cada feriado. Android los manda cuando despierta la app (más o menos una vez al día), así que la hora no es exacta. Si querés una alarma a hora fija, usá el calendario."
+  const base = p === "granted" ? "Avisos activados. Te aviso el día antes y el mismo día del cierre y del cobro, y 7, 3 y 1 día antes de cada feriado. Sin el servidor de Cloudflare, Android los manda cuando despierta la app (más o menos una vez al día), así que la hora no es exacta; con el servidor llegan a la hora que elegiste aunque la app esté cerrada. Si querés una alarma a hora fija, usá el calendario."
     : p === "denied" ? (esIOS ? "Bloqueaste los avisos. Activalos en Ajustes del iPhone, en Notificaciones, buscando Mi Recibo."
       : "Bloqueaste los avisos de este sitio. Para activarlos tocá el candado (o el ⋮) al lado de la dirección web, entrá a Permisos o Configuración del sitio y poné Notificaciones en Permitir. Después volvé acá.")
     : "Tocá el botón y, cuando el celu pregunte, elegí Permitir. Los avisos llegan como cualquier notificación." + (esAnd && !esApp() ? " En Android funcionan mejor con la app instalada (menú ⋮ → Instalar aplicación)." : "");
@@ -3500,7 +3578,15 @@ $("cobroNoti").onclick = async () => {
   } else if (p === "default") msg = "No elegiste una opción, así que siguen apagados. Tocá el botón de nuevo y elegí Permitir.";
   pintarNoti(msg);
 };
-pintarNoti(); mandarAvisos();
+$("avHora").value = leerP().hora || "09:00";
+$("avHora").onchange = () => { const v = $("avHora").value; if (!/^\d{1,2}:\d{2}$/.test(v)) { $("avHora").value = leerP().hora || "09:00"; return; } guardarP(Object.assign(leerP(), {hora: v})); pintarPush(); mandarAvisos(); };
+$("pushOn").onclick = async () => {
+  const b = $("pushOn"); b.disabled = true; pintarPush("Conectando con tu servidor…");
+  try { await activarPush(); pintarPush("Listo, te mandé un aviso de prueba.", "ok"); } catch (e) { pintarPush(e.message || "No pude activarlos.", "err"); }
+  b.disabled = false;
+};
+$("pushOff").onclick = async () => { await desactivarPush(); $("pushClave").value = ""; pintarPush("Avisos con la app cerrada desactivados."); };
+pintarNoti(); pintarPush(); mandarAvisos();
 pintarCobro(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { pintarCobro(); mandarAvisos(); } });
 
 // ---------- instalar como app (PC y Android) + funcionamiento sin conexión ----------

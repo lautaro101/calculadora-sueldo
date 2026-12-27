@@ -1,10 +1,14 @@
 /* ÚNICO lugar donde cambiás la versión de Mi Recibo.
    Para publicar algo nuevo: cambiá APP_VERSION (por ejemplo "2.3.1") y escribí en APP_NOVEDADES una línea de qué cambió.
    Subí este archivo junto con index.html y sw.js. Lo leen la página y el service worker, y el aviso de actualización muestra las novedades. */
-self.APP_VERSION = "2.3.9";
-self.APP_NOVEDADES = "Mi Recibo y Second Brain ahora se pueden instalar y usar a la vez desde el mismo sitio sin pisarse: cada una tiene su propia identidad, su copia sin conexión y sus datos. Si ya la tenías instalada, desinstalala y volvé a instalarla una vez para que quede separada de la otra.";
+self.APP_VERSION = "2.4.3";
+self.APP_NOVEDADES = "El aviso de «Hablá con Recursos Humanos» ahora también sale en la pantalla principal, debajo del recibo, cuando el total remunerativo queda por debajo del básico o falta algo que venías cobrando.";
 /* Lista de novedades, de la más nueva a la más vieja: [versión, qué cambió]. Al publicar algo nuevo, agregá arriba una línea con la nueva versión. */
 self.APP_HISTORIAL = [
+  ["2.4.3", "El aviso de «Hablá con Recursos Humanos» ahora también sale en la pantalla principal, debajo del recibo, cuando el total remunerativo queda por debajo del básico o falta algo que venías cobrando."],
+  ["2.4.2", "Nuevo aviso de «Hablá con Recursos Humanos». Aparece cuando el total remunerativo de un recibo queda por debajo del básico que te corresponde, cuando falta un concepto que venías cobrando (por ejemplo un premio) o cuando el neto es mucho más bajo que lo habitual. Lo ves al cargar un recibo y en el historial. Las horas extras y los premios no cuentan para comparar con el básico."],
+  ["2.4.1", "Limpieza interna: se sacaron del proyecto archivos que quedaron de otra app y que Mi Recibo no usaba. No cambia nada de lo que ves ni de tus datos."],
+  ["2.4.0", "Ahora podés elegir a qué hora te llegan los avisos de cierre, cobro y feriados. Y si publicás Mi Recibo en Cloudflare, los avisos llegan al celu o a la compu aunque la app esté cerrada, a esa hora. Se activa en «Cuándo cobrás», en «Avisos con la app cerrada»; los pasos están en INSTRUCCIONES-CLOUDFLARE.md."],
   ["2.3.9", "Mi Recibo y Second Brain ahora se pueden instalar y usar a la vez desde el mismo sitio sin pisarse: cada una tiene su propia identidad, su copia sin conexión y sus datos. Si ya la tenías instalada, desinstalala y volvé a instalarla una vez para que quede separada de la otra."],
   ["2.3.8", "El aviso de feriado ahora dice cuánto sumás de neto si trabajás ese día. El recordatorio de copia de seguridad salta a los 15 días y solo si hay datos nuevos sin guardar. Se sumaron pruebas automáticas del cálculo y de los avisos."],
   ["2.3.7", "La pantalla de carga ya no espera al evento «load» y la app abre con la copia guardada si internet tarda más de 1,5 segundos. Abajo de todo se ve cuánto tardó la última apertura."],

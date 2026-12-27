@@ -1,0 +1,8 @@
+{
+  "name": "mi-recibo",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "kv_namespaces": [{ "binding": "AVISOS" }],
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

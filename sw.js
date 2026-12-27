@@ -23,6 +23,7 @@ self.addEventListener("fetch", e => {
   const u = new URL(r.url);
   if (u.origin !== location.origin) return;            // Google, Microsoft y demás: no se tocan
   if (!u.pathname.startsWith(BASE)) return;            // otra app del mismo dominio (otra carpeta): no se toca
+  if (u.pathname.startsWith(BASE + "api/")) return;    // el servidor de avisos nunca se guarda en caché
   if (r.mode === "navigate" || fresco(u)) {             // la página y version.js: primero internet (revalidando), y si no hay, la guardada
     const clave = r.mode === "navigate" ? "./" : r;
     // primero internet, pero con tope: si en 1,5 segundos no respondió (señal mala), se abre con la copia guardada y la red sigue por detrás actualizándola
@@ -65,14 +66,26 @@ async function leerAv(n, def) { try { const r = await (await caches.open(AV)).ma
 async function guardarAv(n, v) { const c = await caches.open(AV); await c.put(n, new Response(JSON.stringify(v), {headers: {"content-type": "application/json"}})); }
 async function revisarAvisos() {
   if (!self.Notification || Notification.permission !== "granted") return;
+  const cfg = await leerAv("hora.json", {}), t = new Date();
+  if (t.getHours() * 60 + t.getMinutes() < (cfg.min || 0)) return;   // todavía no es la hora que elegiste para los avisos
   const ev = await leerAv("avisos.json", []), ya = await leerAv("avisados.json", []), p = avisosPendientes(ev, new Date(), ya);
   for (const a of p) { await self.registration.showNotification(a.titulo, {body: a.cuerpo, icon: "icon-192.png", badge: "icon-192.png", tag: a.key}); ya.push(a.key); }
   if (p.length) await guardarAv("avisados.json", ya.slice(-80));
 }
+// Aviso que manda el servidor de Cloudflare con la app cerrada. Se anota como ya mostrado para que la app no lo repita.
+self.addEventListener("push", e => {
+  let a; try { a = e.data.json(); } catch (x) { return; }
+  e.waitUntil(Promise.all([self.registration.showNotification(a.titulo, {body: a.cuerpo, icon: "icon-192.png", badge: "icon-192.png", tag: a.key}),
+    leerAv("avisados.json", []).then(ya => guardarAv("avisados.json", ya.concat(a.key).slice(-80)))]));
+});
 self.addEventListener("periodicsync", e => { if (e.tag === "avisos") e.waitUntil(revisarAvisos()); });
 self.addEventListener("message", e => {
   if (e.data && e.data.tipo === "actualizar") { self.skipWaiting(); return; }   // botón «Actualizar» de la app
-  if (e.data && e.data.tipo === "avisos") e.waitUntil(guardarAv("avisos.json", e.data.eventos || []).then(revisarAvisos));
+  if (e.data && e.data.tipo === "avisos") {   // al terminar, contesta cuáles ya mostró: la página se lo pasa al servidor para que no mande el mismo aviso otra vez
+    const puerto = e.ports && e.ports[0];
+    e.waitUntil(Promise.all([guardarAv("avisos.json", e.data.eventos || []), guardarAv("hora.json", {min: Number(e.data.min) || 0})]).then(revisarAvisos).catch(() => {})
+      .then(() => leerAv("avisados.json", [])).then(ya => { if (puerto) puerto.postMessage({ya}); }));
+  }
   if (e.data && e.data.tipo === "prueba" && self.Notification && Notification.permission === "granted") e.waitUntil(self.registration.showNotification("Así te va a avisar", {body: "Cuando cierre la quincena, se acerque tu cobro o haya un feriado, vas a ver un mensaje como este.", icon: "icon-192.png", tag: "prueba"}));
 });
 self.addEventListener("notificationclick", e => {
