@@ -1127,7 +1127,9 @@ function pintarSueldo() {
   if ($("modo").value === "gen" && GEN) GEN.refrescar();
   try { const pr = perfilRepicky(); $("jornadaBox").hidden = !pr; if (pr) $("jornada").value = String(pr.jornada || 45);
     const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
-    $("rrhhAv").innerHTML = hay ? '<div class="aviso"><b>Hablá con Recursos Humanos</b>' + al.filter(t => t !== RRHH_TXT).map(t => "<p>" + esc(t) + "</p>").join("") + "<p>" + esc(RRHH_TXT.replace("Hablá con Recursos Humanos. ", "")) + "</p></div>" : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
+    const li = L => '<ul style="margin:6px 0 0;padding-left:18px">' + L.map(t => "<li>" + esc(t) + "</li>").join("") + "</ul>";
+    $("rrhhAv").innerHTML = hay ? '<div class="aviso" style="border:2px solid var(--warn);font-size:.95rem"><b style="font-size:1.05rem">⚠ Hablá con Recursos Humanos</b>' + li(al.filter(t => t !== RRHH_TXT)) +
+      '<p style="margin:10px 0 0"><b>Posibles causas:</b></p>' + li(RRHH_CAUSAS) + "</div>" : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
   const h = S.hist[$("per").value];
   $("mesTotal").innerHTML = (h && h.n1 != null && h.n2 != null)
     ? `<div class="ok">Total del mes (1ª + 2ª quincena): <b>${money(h.n1 + h.n2)}</b><br>${money(h.n1)} + ${money(h.n2)}</div>` : "";
@@ -2058,6 +2060,7 @@ function alertasDe(det, comparables) {                    // compara un cobro co
   return out.slice(0, 5);
 }
 const RRHH_TXT = "Hablá con Recursos Humanos. Posibles causas: una falta o llegada tarde, licencia o vacaciones, horas mal cargadas, un premio que no entró o un error en la liquidación.";
+const RRHH_CAUSAS = ["Faltaste o llegaste tarde", "Licencia o vacaciones", "Te cargaron mal las horas", "No entró un premio o el presentismo", "Error en la liquidación"];
 function alertasConRRHH(det, comparables) {            // las alertas de siempre, más el aviso de hablar con Recursos Humanos si hay motivo
   const al = alertasDe(det, comparables), out = al ? al.slice() : [], bajo = det.bm > 0 && det.tr < det.bm - 0.5;
   if (bajo) out.unshift("Cobrás menos que tu básico: " + money(det.tr) + " de " + money(det.bm) + ".");
