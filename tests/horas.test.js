@@ -10,7 +10,7 @@ test("horas de menos: solo en el perfil Repicky y con su jornada", {skip: SIN_JS
     assert.ok(oculto(app), "en otro perfil no aparece la jornada");
     app.ev('$("pvRepicky").onclick(); perfilActual().items.find(x => x.n === "Horas normales").cant = 96; perfilActual().items.find(x => x.n === "Horas normales").u = 7000; pintarSueldo()');
     assert.ok(!oculto(app));
-    assert.doesNotMatch(caja(app), /Te faltan/);   // 45 hs: faltan 3, no avisa
+    assert.match(caja(app), /faltan 3 hs/);   // 45 hs: con 96 faltan 3
     // como en el navegador: al elegir en la lista salta «input» (que sube por la página) y después «change»
     app.ev('$("jornada").value = "48"; $("jornada").dispatchEvent(new window.Event("input", {bubbles: true})); $("jornada").dispatchEvent(new window.Event("change", {bubbles: true}))');
     assert.equal(app.ev("perfilActual().jornada"), 48);

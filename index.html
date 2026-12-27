@@ -2088,7 +2088,7 @@ function pintarPorque(out, last) {
 }
 // Vale para "Por hora" y para el perfil Repicky.
 // Horas normales que deberían venir en la quincena: días de lunes a viernes (sin feriados) x jornada diaria.
-// Es aproximado (no sabe qué días trabaja cada uno), por eso solo avisa si falta un día entero o más.
+// Es aproximado (no sabe qué días trabaja cada uno), avisa desde 1 hora de diferencia.
 function perfilRepicky() {                                   // perfil Repicky de "Mi recibo"
   const p = $("modo").value === "gen" ? perfilActual() : null;
   return p && !p.def && /repicky/i.test(p.nombre || "") ? p : null;
@@ -2102,7 +2102,7 @@ function avisoHoras(c, per) {
   let dias = 0;
   for (let d = c.quin === 1 ? 1 : 16; d <= ult; d++) { const w = new Date(y, mo, d).getDay(); if (w >= 1 && w <= 5) dias++; }
   const esperadas = (dias - feriadosDelPeriodo(per, c.quin).length) * diaria, faltan = esperadas - hs;
-  if (faltan < diaria - 0.01) return null;
+  if (faltan < 0.99) return null;
   const n = x => String(Math.round(x * 10) / 10).replace(".", ",");
   const extra = hora ? (val("presH") + val("premioH") + val("antigH")) / 100 : 0, plata = faltan * (linea[2] / hs) * (1 + extra);
   return "Te faltan " + n(faltan) + " hs normales: figuran " + n(hs) + " y serían unas " + n(esperadas) + ". Son unos " + money(r2(plata)) + " brutos menos" + (extra ? ", contando los adicionales." : ".");
