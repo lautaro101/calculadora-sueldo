@@ -669,13 +669,14 @@ window.addEventListener("load", function () { setTimeout(function () { try {
         <div class="fld"><label for="hsF">Horas de feriado</label><div class="in suf"><input id="hsF" inputmode="decimal" value="0"><span>hs</span></div></div>
         <div class="fld"><label for="hs50h">Extra al 50%</label><div class="in suf"><input id="hs50h" inputmode="decimal" value="6"><span>hs</span></div></div>
         <div class="fld"><label for="hs100h">Extra al 100%</label><div class="in suf"><input id="hs100h" inputmode="decimal" value="0"><span>hs</span></div></div>
+        <div class="fld"><label for="hsNoc">Adicional nocturno</label><div class="in suf"><input id="hsNoc" inputmode="decimal" value="0"><span>hs</span></div></div>
       </div>
       <p class="nota">El feriado va al valor normal, la extra al 50% a valor × 1,5 y la extra al 100% a valor × 2.</p>
     </section>
 
     <section class="grp" id="g-hora2">
       <h2>Adicionales</h2>
-      <p class="sub">Se calculan sobre las horas normales y las de feriado. El premio es el "Pr CamCul" que figura en el recibo.</p>
+      <p class="sub">Se calculan sobre las horas normales y las de feriado. El premio es el que figura en tu recibo (en Repicky, "Pr CamCul").</p>
       <div class="cols3">
         <div class="fld"><label for="presH">Presentismo</label><div class="in suf"><input id="presH" inputmode="decimal" value="8,33"><span>%</span></div></div>
         <div class="fld"><label for="antigH">Antigüedad</label><div class="in suf"><input id="antigH" inputmode="decimal" value="2"><span>%</span></div></div>
@@ -1058,13 +1059,14 @@ function calcSueldo() {
   }
   let baseBasica = null, basicoJ = 0, basicoMonto = 0;   // basicoMonto: lo que corresponde de básico en este recibo, sin extras ni premios; baseBasica: sobre qué se calculan los descuentos "sin extras" (cuota sindical)
   if ($("modo").value === "hora") {
-    const vh = val("vh"), n = val("hsN"), f = val("hsF"), h50 = val("hs50h"), h100 = val("hs100h");
+    const vh = val("vh"), n = val("hsN"), f = val("hsF"), h50 = val("hs50h"), h100 = val("hs100h"), noc = val("hsNoc");
     const base = (n + f) * vh;
     const adic = $("adicOn").checked ? val("adicH") : 0;   // el adicional de título solo si está tildado
     rem.push(["Horas normales", n + " hs", r2(n * vh), "1", n]);
     if (h50) rem.push(["Horas extra 50%", h50 + " hs", r2(h50 * vh * 1.5), "3", h50]);
     if (f) rem.push(["Horas de feriado", f + " hs", r2(f * vh), "", f]);
     if (h100) rem.push(["Horas extra 100%", h100 + " hs", r2(h100 * vh * 2), "", h100]);
+    if (noc) rem.push(["Hs Adic Noc", noc + " hs", r2(noc * vh), "", noc]);
     if (val("presH")) rem.push(["Presentismo", val("presH") + "%", r2(base * val("presH") / 100), "615", val("presH")]);
     if (val("premioH")) rem.push(["Premio / adicional", val("premioH") + "%", r2(base * val("premioH") / 100), "616", val("premioH")]);
     if (adic) rem.push(["Adicional de título", "", r2(adic), "721", ""]);
@@ -1129,7 +1131,7 @@ function pintarSueldo() {
     const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
     const li = L => '<ul style="margin:6px 0 0;padding-left:18px">' + L.map(t => "<li>" + esc(t) + "</li>").join("") + "</ul>";
     $("rrhhAv").innerHTML = hay ? '<div class="aviso" style="border:2px solid var(--warn);font-size:.95rem"><b style="font-size:1.05rem">⚠ Hablá con Recursos Humanos</b>' + li(al.filter(t => t !== RRHH_TXT)) +
-      '<p style="margin:10px 0 0"><b>Posibles causas:</b></p>' + li(RRHH_CAUSAS) + "</div>" : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
+      '<p style="margin:10px 0 0"><b>Posibles causas:</b></p>' + li(causasRRHH()) + "</div>" : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
   const h = S.hist[$("per").value];
   $("mesTotal").innerHTML = (h && h.n1 != null && h.n2 != null)
     ? `<div class="ok">Total del mes (1ª + 2ª quincena): <b>${money(h.n1 + h.n2)}</b><br>${money(h.n1)} + ${money(h.n2)}</div>` : "";
@@ -1413,7 +1415,7 @@ function sincHoraDeItems() {
   const hs = re => { const x = cant.find(y => y !== N && re.test(nom(y))); return x ? num(x.cant) : 0; };
   const pc = re => { const x = pct.find(y => re.test(nom(y))); return x ? num(x.p) : 0; };
   poner("vh", valorUnit(N, by)); poner("hsN", num(N.cant));
-  poner("hsF", hs(/feriad/)); poner("hs50h", hs(/50/)); poner("hs100h", hs(/100/));
+  poner("hsF", hs(/feriad/)); poner("hs50h", hs(/50/)); poner("hs100h", hs(/100/)); poner("hsNoc", hs(/noc/));
   poner("presH", pc(/present/)); poner("antigH", pc(/antig/)); poner("premioH", pc(/premio|camcul/));
   const A = act.find(x => x.f === "fijo" && /titulo/.test(nom(x)));
   $("adicOn").checked = !!A; poner("adicH", A ? num(A.m) : 0);
@@ -2102,7 +2104,18 @@ function avisoHoras(c, per) {
   const esperadas = (dias - feriadosDelPeriodo(per, c.quin).length) * diaria, faltan = esperadas - hs;
   if (faltan < diaria - 0.01) return null;
   const n = x => String(Math.round(x * 10) / 10).replace(".", ",");
-  return "Te faltan " + n(faltan) + " hs normales: figuran " + n(hs) + " y serían unas " + n(esperadas) + ".";
+  const extra = hora ? (val("presH") + val("premioH") + val("antigH")) / 100 : 0, plata = faltan * (linea[2] / hs) * (1 + extra);
+  return "Te faltan " + n(faltan) + " hs normales: figuran " + n(hs) + " y serían unas " + n(esperadas) + ". Son unos " + money(r2(plata)) + " brutos menos" + (extra ? ", contando los adicionales." : ".");
+}
+// Las causas que se muestran dependen de lo que está fallando.
+function causasRRHH() {
+  const c = calcSueldo(), per = $("per").value;
+  if (!avisoHoras(c, per)) return RRHH_CAUSAS;
+  const out = ["Faltaste o llegaste tarde", "Licencia o vacaciones", "Te cargaron mal las horas"], [y, m] = per.split("-").map(Number);
+  const cierre = c.quin === 1 ? new Date(y, m - 1, 15, 23, 59) : new Date(y, m, 0, 23, 59);
+  if (new Date() <= cierre) out.unshift("La quincena todavía no cerró: puede que falten cargar días");
+  if (!c.rem.some(x => /present/i.test(x[0]) && x[2] > 0)) out.push("No entró el presentismo");
+  return [...out, "Error en la liquidación"];
 }
 function alertasActuales() {                              // para revisar el recibo cargado ANTES de guardarlo
   const c = calcSueldo(), per = $("per").value, dets = [];

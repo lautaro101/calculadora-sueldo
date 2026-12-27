@@ -39,3 +39,27 @@ test("horas de menos: también en «Por hora», con 30 hs avisa y con la quincen
     assert.deepEqual(app.errores, []);
   } finally { app.cerrar(); }
 });
+
+test("adicional nocturno: «Por hora» da lo mismo que el perfil Repicky", {skip: SIN_JSDOM}, () => {
+  const app = abrirApp({}, new Date("2026-12-27T10:00:00"));
+  try {
+    app.ev('$("quin").value = "2"; $("per").value = "2026-12"; $("modo").value = "gen"; $("pvRepicky").onclick()');
+    app.ev('const I = perfilActual().items, h = I.find(x => x.n === "Horas normales"); h.u = 7000; h.cant = 80; I.find(x => x.n === "Hs Adic Noc").cant = 16');
+    const neto = app.ev("calcSueldo().neto");
+    app.ev('sincHoraDeItems(); $("modo").value = "hora"');
+    assert.equal(app.ev('$("hsNoc").value'), "16");
+    assert.equal(app.ev("calcSueldo().neto"), neto);
+    assert.deepEqual(app.errores, []);
+  } finally { app.cerrar(); }
+});
+
+test("cartel de RRHH en «Por hora»: muestra la plata que falta y las causas según el caso", {skip: SIN_JSDOM}, () => {
+  const app = abrirApp({}, new Date("2026-12-27T10:00:00"));
+  try {
+    app.ev('$("modo").value = "hora"; $("quin").value = "2"; $("per").value = "2026-12"; $("vh").value = "7000"; $("hsN").value = "30"; pintarSueldo()');
+    assert.match(caja(app), /brutos menos/); assert.match(caja(app), /todavía no cerró/);
+    app.ev('$("per").value = "2026-11"; pintarSueldo()');
+    assert.doesNotMatch(caja(app), /todavía no cerró/);
+    assert.deepEqual(app.errores, []);
+  } finally { app.cerrar(); }
+});
