@@ -1980,8 +1980,9 @@ $("hDet").addEventListener("click", e => {
   const b = e.target.closest("[data-acc]"); if (!b) return;
   const i = HV.sel.lastIndexOf(":"), per = HV.sel.slice(0, i), q = +HV.sel.slice(i + 1), h = S.hist[per]; if (!h) return;
   if (b.dataset.acc === "borrar") {
-    const dos = q === 0 && !(num(h.m) > 0 || h.nm);
-    if (confirm("¿Borrar este cobro" + (dos ? " (las dos quincenas del mes)" : "") + "? No se puede deshacer.")) borrarCobro(per, q);
+    // se confirma en el mismo botón: hay celus y navegadores que no muestran la ventana de confirmación
+    if (b.dataset.seguro) borrarCobro(per, q);
+    else { b.dataset.seguro = "1"; b.textContent = q === 0 && !(num(h.m) > 0 || h.nm) ? "Tocá de nuevo: borra las dos quincenas" : "Tocá de nuevo para borrar"; b.style.color = "var(--warn)"; }
   } else if (b.dataset.acc === "editar") {
     const bruto = num(q === 0 ? h.m : q === 1 ? h.a : h.b), neto = (q === 0 ? h.nm : q === 1 ? h.n1 : h.n2) || (h.real || {})[q] || 0;
     const snap = (h.snap || {})[q], conHoras = snap && (h.det || {})[q];

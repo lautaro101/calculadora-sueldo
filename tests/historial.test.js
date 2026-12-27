@@ -8,7 +8,7 @@ test("historial: resumen del año, editar y borrar", {skip: SIN_JSDOM}, () => {
     assert.match(txt("hAnio"), /Resumen 2026/); assert.match(txt("hAnio"), /2\.400/);
     app.ev('$("hDet").querySelector("[data-acc=editar]").click(); $("hEdNeto").value = "1700"; $("hDet").querySelector("[data-acc=ok]").click()');
     assert.equal(app.ev('S.hist["2026-10"].n2'), 1700);
-    app.ev('window.confirm = () => true; $("hDet").querySelector("[data-acc=borrar]").click()');
+    app.ev('$("hDet").querySelector("[data-acc=borrar]").click(); $("hDet").querySelector("[data-acc=borrar]").click()');
     assert.equal(app.ev('S.hist["2026-10"].b'), ""); assert.equal(app.ev('S.hist["2026-10"].n1'), 800);
     assert.ok(app.ev('S.hist["2026-10"].t > 0'));
     assert.deepEqual(app.errores, []);
@@ -34,7 +34,7 @@ test("historial: sin cambios no altera montos, y al borrar todo no queda el resu
     const antes = app.ev('JSON.stringify(S.hist["2026-10"].det[2])');
     app.ev('HV.tipo = "q"; HV.met = "neto"; HV.sel = ""; pintarHist(); $("hDet").querySelector("[data-acc=editar]").click(); $("hDet").querySelector("[data-acc=ok]").click()');
     assert.equal(app.ev('JSON.stringify(S.hist["2026-10"].det[2])'), antes);
-    app.ev('window.confirm = () => true; $("hDet").querySelector("[data-acc=borrar]").click()');
+    app.ev('$("hDet").querySelector("[data-acc=borrar]").click(); $("hDet").querySelector("[data-acc=borrar]").click()');
     assert.equal(app.w.document.getElementById("hAnio").textContent, "");
   } finally { app.cerrar(); }
 });
