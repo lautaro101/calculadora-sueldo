@@ -28,3 +28,16 @@ require("node:test")("ayuda: el botón abre el cartel y la app no nombra a Cloud
     assert.doesNotMatch(b.innerHTML, /cloudflare/i); assert.deepEqual(app.errores, []);
   } finally { app.cerrar(); }
 });
+
+test("recorrido: avanza hasta el final, se cierra y queda como visto", {skip: SIN_JSDOM}, () => {
+  const app = abrirApp();
+  try {
+    app.w.scrollTo = () => {};   // jsdom no lo implementa
+    app.w.empezarRecorrido();
+    const caja = () => app.w.document.getElementById("tour"), boton = () => caja().querySelector('[data-t="seguir"]');
+    for (let i = 0; i < 6; i++) boton().click();
+    assert.match(boton().textContent, /Listo/); boton().click();
+    assert.equal(caja(), null); assert.equal(app.w.localStorage.getItem("mr_tour"), "1");
+    assert.deepEqual(app.errores, []);
+  } finally { app.cerrar(); }
+});

@@ -547,6 +547,7 @@ window.addEventListener("load", function () { setTimeout(function () { try {
 <p><b>Hablá con Recursos Humanos.</b> Aparece si cobrás menos de lo esperado. Puede ser por una falta o llegada tarde, licencia o vacaciones, horas mal cargadas, un premio que no entró o un error en la liquidación.</p>
 <p><b>Jornada semanal.</b> Solo en el perfil Repicky: elegí 45 o 48 hs para detectar horas de menos.</p>
 <p><b>Copia en archivo.</b> Respalda tus datos o los pasa a otro celu.</p>
+<button type="button" class="btn2" id="tourBtn" style="margin-bottom:8px">Ver el recorrido</button>
 <form method="dialog"><button class="btn2">Cerrar</button></form>
 </dialog>
 <nav class="tabs" aria-label="Qué querés calcular"><div class="tabs-in"><div>
@@ -3944,6 +3945,49 @@ paso("sync", pintarSync);
 paso("fuentes", () => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitAmt($("heroValS")); fitAmt($("heroValC")); }); });
 window.__listo = true;
 if (window.__fallos && window.__fallos.length) paso("aviso", () => { $("pieV").textContent += " · con fallos: " + window.__fallos.join(" | "); });   // no tapa la app: solo queda escrito abajo de todo
+</script>
+<script>
+// ---------- recorrido para quien entra por primera vez (también desde Ayuda) ----------
+(() => {
+  const PASOS = [
+    ['[data-for="modo"]', "Cómo querés calcular", "«Mi recibo» arma el recibo de tu empresa, concepto por concepto. «Por hora» es la forma rápida: valor de la hora y horas."],
+    ['[data-for="quin"]', "Qué quincena", "Se elige sola según el día. Si querés ver otra, la cambiás acá."],
+    ["#heroValS", "Lo que vas a cobrar", "Este es tu neto estimado. Cambia solo cuando cargás tus números."],
+    ["#detalle", "El detalle", "Acá ves cada concepto y cada descuento. Comparalo con tu recibo."],
+    ["#guardar", "Guardalo", "Anota este cobro para calcular el aguinaldo y comparar con los próximos."],
+    [".tabs", "Lo demás", "Aguinaldo, Historial de tus cobros y Paritarias."],
+    ["#ayudaBtn", "Si te perdés", "En Ayuda está todo explicado y podés repetir este recorrido."]
+  ];
+  let caja = null, marca = null;
+  const limpiar = () => { if (marca) { marca.style.outline = marca.style.outlineOffset = ""; marca = null; } };
+  const cerrar = () => { limpiar(); if (caja) caja.remove(); caja = null; try { localStorage.setItem("mr_tour", "1"); } catch (e) {} };
+  function paso(i) {
+    limpiar();
+    const [sel, titulo, texto] = PASOS[i];
+    marca = document.querySelector(sel);
+    if (marca) { marca.style.outline = "3px solid var(--warn)"; marca.style.outlineOffset = "4px"; if (marca.scrollIntoView) marca.scrollIntoView({block: "center"}); }
+    caja.innerHTML = '<p style="margin:0;font-size:.8rem;color:var(--mut)">' + (i + 1) + " de " + PASOS.length + '</p><b id="tourT" style="font-size:1.05rem">' + titulo + '</b><p style="margin:6px 0 12px">' + texto + '</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn2" data-t="salir">Saltar</button>' +
+      (i ? '<button type="button" class="btn2" data-t="atras">Atrás</button>' : "") + '<button type="button" class="btn2" data-t="seguir">' + (i < PASOS.length - 1 ? "Siguiente" : "Listo") + "</button></div>";
+    caja.querySelectorAll("button").forEach(b => b.onclick = () => b.dataset.t === "salir" || (b.dataset.t === "seguir" && i === PASOS.length - 1) ? cerrar() : paso(i + (b.dataset.t === "atras" ? -1 : 1)));
+  }
+  function empezar() {
+    if (caja) return;
+    const s = document.querySelector('[data-tab="S"]'); if (s) s.click();
+    caja = document.createElement("div"); caja.id = "tour"; caja.setAttribute("role", "dialog"); caja.setAttribute("aria-labelledby", "tourT");
+    caja.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));max-width:420px;margin:0 auto;z-index:99999;background:var(--sheet);color:var(--ink);border:2px solid var(--warn);border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.35);font-family:var(--sans)";
+    document.body.appendChild(caja); paso(0);
+  }
+  window.empezarRecorrido = empezar;
+  const b = document.getElementById("tourBtn"); if (b) b.onclick = () => { const a = document.getElementById("ayuda"); if (a.close) a.close(); empezar(); };
+  let visto = true; try { visto = !!localStorage.getItem("mr_tour"); } catch (e) {}
+  if (!visto && PRIMERA) {                      // espera a que se vayan el logo y la bienvenida
+    const espera = setInterval(() => {
+      const sp = document.getElementById("splash");
+      if ((sp && sp.className !== "fuera") || document.getElementById("modalNov")) return;
+      clearInterval(espera); empezar();
+    }, 800);
+  }
+})();
 </script>
 </body>
 </html>
