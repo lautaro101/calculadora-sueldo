@@ -526,10 +526,29 @@ window.addEventListener("load", function () { setTimeout(function () { try {
 </script>
 
 <header class="top">
+  <button type="button" class="btn2" id="ayudaBtn" style="float:right">? Ayuda</button>
   <h1>Mi Recibo</h1>
   <p>Calculá cuánto vas a cobrar y cuánto te toca de aguinaldo. Es aproximado: el recibo real puede variar unos centavos.</p>
 </header>
 
+<dialog id="ayuda" style="max-width:min(520px,92vw);max-height:85vh;border:1.5px solid var(--line);border-radius:14px;padding:18px;background:var(--sheet);color:var(--ink)">
+<h2 style="margin:0 0 6px">Ayuda</h2>
+<p><b>Sueldo.</b> Cargás tus horas o conceptos y ves cuánto vas a cobrar.</p>
+<p><b>Quincena.</b> Se elige sola según el día. La podés cambiar.</p>
+<p><b>Cuándo cobrás.</b> Muestra la próxima fecha de cobro y los feriados.</p>
+<p><b>Avisos.</b> Te recuerdan el cierre, el cobro y los feriados. Elegís la hora.</p>
+<p><b>Avisos con la app cerrada.</b> Para que lleguen aunque no abras la app. Necesita tu clave.</p>
+<p><b>Actualizar feriados.</b> Trae la lista nueva de internet.</p>
+<p><b>Descargar recibo en PDF.</b> Guarda el cálculo como archivo.</p>
+<p><b>Guardar para el SAC.</b> Anota el cobro para calcular el aguinaldo y comparar.</p>
+<p><b>Aguinaldo.</b> Calcula la mitad de tu mejor sueldo del semestre.</p>
+<p><b>Historial.</b> Compara tus cobros y muestra qué cambió.</p>
+<p><b>Paritarias.</b> Carga los aumentos en tu perfil.</p>
+<p><b>Hablá con Recursos Humanos.</b> Aparece si cobrás menos de lo esperado. Puede ser por una falta o llegada tarde, licencia o vacaciones, horas mal cargadas, un premio que no entró o un error en la liquidación.</p>
+<p><b>Jornada semanal.</b> Solo en el perfil Repicky: elegí 45 o 48 hs para detectar horas de menos.</p>
+<p><b>Copia en archivo.</b> Respalda tus datos o los pasa a otro celu.</p>
+<form method="dialog"><button class="btn2">Cerrar</button></form>
+</dialog>
 <nav class="tabs" aria-label="Qué querés calcular"><div class="tabs-in"><div>
   <button class="on" data-tab="S">Sueldo</button>
   <button data-tab="C">Aguinaldo</button>
@@ -568,9 +587,9 @@ window.addEventListener("load", function () { setTimeout(function () { try {
         <button type="button" class="btn2" id="cobroIcs">Avisos en mi calendario (cierre y cobro)</button>
       </div>
       <p class="cb-note" id="cobroNotiTxt"></p>
-      <details class="cb-fer" id="pushBox"><summary>Avisos con la app cerrada (Cloudflare)</summary>
-        <p>Con esto los avisos llegan al celu o a la compu a la hora que elegiste, aunque no abras la calculadora. Hace falta que la app esté publicada en Cloudflare (los pasos están en INSTRUCCIONES-CLOUDFLARE.md). En tu Cloudflare se guardan las fechas y los textos de los avisos, incluido lo que sumás en un feriado.</p>
-        <div class="cb-set"><label for="pushClave">Clave del servidor</label><input type="password" id="pushClave" autocomplete="off" placeholder="La que pusiste en Cloudflare"></div>
+      <details class="cb-fer" id="pushBox"><summary>Avisos con la app cerrada</summary>
+        <p>Los avisos te llegan a la hora que elegiste, aunque no abras la app. Se guardan en tu servidor las fechas y los textos de los avisos.</p>
+        <div class="cb-set"><label for="pushClave">Clave del servidor</label><input type="password" id="pushClave" autocomplete="off" placeholder="Tu clave"></div>
         <div class="cb-acts"><button type="button" class="btn2 pri" id="pushOn">Activar</button><button type="button" class="btn2" id="pushOff" hidden>Desactivar</button></div>
         <p class="cb-note" id="pushTxt" aria-live="polite"></p>
       </details>
@@ -1107,7 +1126,7 @@ function pintarSueldo() {
   if ($("modo").value === "gen" && GEN) GEN.refrescar();
   try { const pr = perfilRepicky(); $("jornadaBox").hidden = !pr; if (pr) $("jornada").value = String(pr.jornada || 45);
     const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
-    $("rrhhAv").innerHTML = hay ? al.map(t => '<p class="aviso">' + esc(t) + "</p>").join("") : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
+    $("rrhhAv").innerHTML = hay ? '<div class="aviso"><b>Hablá con Recursos Humanos</b>' + al.filter(t => t !== RRHH_TXT).map(t => "<p>" + esc(t) + "</p>").join("") + "<p>" + esc(RRHH_TXT.replace("Hablá con Recursos Humanos. ", "")) + "</p></div>" : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
   const h = S.hist[$("per").value];
   $("mesTotal").innerHTML = (h && h.n1 != null && h.n2 != null)
     ? `<div class="ok">Total del mes (1ª + 2ª quincena): <b>${money(h.n1 + h.n2)}</b><br>${money(h.n1)} + ${money(h.n2)}</div>` : "";
@@ -1975,11 +1994,12 @@ function alertasDe(det, comparables) {                    // compara un cobro co
   if (det.tr && Math.abs(rt(det) - mr) > .02) out.push("Los descuentos son el " + fmt.format(rt(det) * 100) + "% del bruto y lo habitual es " + fmt.format(mr * 100) + "%.");
   return out.slice(0, 5);
 }
+const RRHH_TXT = "Hablá con Recursos Humanos. Posibles causas: una falta o llegada tarde, licencia o vacaciones, horas mal cargadas, un premio que no entró o un error en la liquidación.";
 function alertasConRRHH(det, comparables) {            // las alertas de siempre, más el aviso de hablar con Recursos Humanos si hay motivo
   const al = alertasDe(det, comparables), out = al ? al.slice() : [], bajo = det.bm > 0 && det.tr < det.bm - 0.5;
-  if (bajo) out.unshift("El total remunerativo (" + money(det.tr) + ") quedó por debajo del básico que te corresponde (" + money(det.bm) + "). Las horas extras y los premios suman encima del básico, así que no debería pasar salvo que te hayan descontado días.");
+  if (bajo) out.unshift("Cobrás menos que tu básico: " + money(det.tr) + " de " + money(det.bm) + ".");
   const falta = out.some(t => /^Falta “|más bajo que lo habitual/.test(t));
-  if (bajo || falta) out.push("Hablá con Recursos Humanos: si no esperabas esto, puede faltar un premio o un adicional, o el recibo puede estar mal liquidado.");
+  if (bajo || falta) out.push(RRHH_TXT);
   return al || out.length ? out : null;
 }
 function pintarPorque(out, last) {
@@ -2014,7 +2034,7 @@ function avisoHoras(c, per) {
   const esperadas = (dias - feriadosDelPeriodo(per, c.quin).length) * diaria, faltan = esperadas - hs;
   if (faltan < diaria - 0.01) return null;
   const n = x => String(Math.round(x * 10) / 10).replace(".", ",");
-  return "Te figuran " + n(hs) + " hs normales y para esta quincena serían unas " + n(esperadas) + ": hay " + n(faltan) + " hs de menos. Revisá si es por una falta, licencia o vacaciones.";
+  return "Te faltan " + n(faltan) + " hs normales: figuran " + n(hs) + " y serían unas " + n(esperadas) + ".";
 }
 function alertasActuales() {                              // para revisar el recibo cargado ANTES de guardarlo
   const c = calcSueldo(), per = $("per").value, dets = [];
@@ -2023,7 +2043,7 @@ function alertasActuales() {                              // para revisar el rec
   const al = alertasConRRHH(det, dets), h = avisoHoras(c, per);
   if (!h) return al;
   const out = (al || []).filter(t => !/^Hablá con Recursos Humanos/.test(t));
-  return [h, ...out, "Hablá con Recursos Humanos si no esperabas esto: el recibo puede estar mal liquidado."];
+  return [h, ...out, RRHH_TXT];
 }
 
 // ---------- lector de recibos (texto de PDF o de la foto -> datos del empleado) ----------
@@ -3500,14 +3520,14 @@ function eventosAviso(largo) {   // largo: lo que se le deja al servidor (alcanz
   proximosFeriados(largo ? 20 : 10).filter(f => f.fecha.getDay() !== 0 && f.fecha.getDay() !== 6).forEach(f => L.push({f: ymd(f.fecha), t: "es feriado", av: [7, 3, 1], c: fechaLarga(f.fecha).replace(/^./, x => x.toUpperCase()) + ". Aprovechá ese día: " + (g => g ? "si trabajás las " + g.hs + " hs, sumás unos $" + fmtN(g.neto) + " netos." : "si trabajás, se cobra al 100%.")(ganaFeriado(f.fecha))}));
   return L;
 }
-// ---------- avisos con la app cerrada: los manda tu servidor de Cloudflare a la hora que elegiste ----------
+// ---------- avisos con la app cerrada: los manda el servidor a la hora que elegiste ----------
 const K_PUSH = "mr_push";
 const leerP = () => { try { return JSON.parse(localStorage.getItem(K_PUSH)) || {}; } catch (e) { return {}; } };
 const guardarP = c => { try { localStorage.setItem(K_PUSH, JSON.stringify(c)); } catch (e) {} };
 const minHora = () => { const m = /^(\d{1,2}):(\d{2})$/.exec(leerP().hora || "09:00"); return m ? Math.min(+m[1], 23) * 60 + Math.min(+m[2], 59) : 540; };
 const apiPush = async (ruta, clave, cuerpo, metodo) => {
   const r = await fetch("./api/" + ruta, {method: metodo || (cuerpo ? "POST" : "GET"), headers: {authorization: "Bearer " + clave}, body: cuerpo && JSON.stringify(cuerpo)});
-  if (!r.ok) throw new Error(r.status === 401 ? "La clave no es la misma que pusiste en Cloudflare." : r.status === 404 ? "Esta dirección no tiene el servidor de avisos. Abrí la calculadora desde la dirección de Cloudflare (termina en workers.dev)." : "El servidor de avisos no respondió (" + r.status + ").");
+  if (!r.ok) throw new Error(r.status === 401 ? "La clave no es correcta." : r.status === 404 ? "Esta dirección no tiene avisos. Abrí la app desde la dirección nueva." : "El servidor de avisos no respondió (" + r.status + ").");
   return r.json();
 };
 let pushEnviado = "", pushYa = [];
@@ -3561,7 +3581,7 @@ function pintarPush(msg, tipo) {
   $("pushOff").hidden = !on; $("pushOn").textContent = on ? "Guardar y probar" : "Activar"; if (on && !$("pushClave").value) $("pushClave").value = c.clave;
   t.className = "cb-note" + (tipo ? " " + tipo : "");
   t.textContent = (msg ? msg + " " : "") + (on ? "Activos: te aviso a las " + (c.hora || "09:00") + ", aunque la app esté cerrada. En la compu hace falta que el navegador (o la app instalada) esté abierto en segundo plano."
-    : "Todavía no están activados. Primero publicá la app en Cloudflare, después escribí la clave y tocá Activar.");
+    : "Todavía no están activados. Escribí tu clave y tocá Activar.");
 }
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), esAnd = /android/i.test(navigator.userAgent);
 function pintarNoti(msg) {
@@ -3576,7 +3596,7 @@ function pintarNoti(msg) {
   const p = Notification.permission;
   b.hidden = p === "denied";
   b.textContent = p === "granted" ? "Probar un aviso" : "Activar avisos en este celu";
-  const base = p === "granted" ? "Avisos activados. Te aviso el día antes y el mismo día del cierre y del cobro, y 7, 3 y 1 día antes de cada feriado. Sin el servidor de Cloudflare, Android los manda cuando despierta la app (más o menos una vez al día), así que la hora no es exacta; con el servidor llegan a la hora que elegiste aunque la app esté cerrada. Si querés una alarma a hora fija, usá el calendario."
+  const base = p === "granted" ? "Avisos activados. Te aviso el día antes y el mismo día del cierre y del cobro, y 7, 3 y 1 día antes de cada feriado. Para que lleguen a la hora justa con la app cerrada, activá «Avisos con la app cerrada»."
     : p === "denied" ? (esIOS ? "Bloqueaste los avisos. Activalos en Ajustes del iPhone, en Notificaciones, buscando Mi Recibo."
       : "Bloqueaste los avisos de este sitio. Para activarlos tocá el candado (o el ⋮) al lado de la dirección web, entrá a Permisos o Configuración del sitio y poné Notificaciones en Permitir. Después volvé acá.")
     : "Tocá el botón y, cuando el celu pregunte, elegí Permitir. Los avisos llegan como cualquier notificación." + (esAnd && !esApp() ? " En Android funcionan mejor con la app instalada (menú ⋮ → Instalar aplicación)." : "");
@@ -3827,6 +3847,7 @@ paso("modo", () => { $("quin").value = PER_HOY.quin; $("modo").value = PRIMERA &
 paso("botones", () => document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === $(seg.dataset.for).value)))));
 paso("perfiles", () => { asegurarPerfiles(); sincHoraDeItems(); });
 paso("config", pintarCfg); paso("meses", pintarMeses); paso("pdf", iniciarPdf);
+paso("ayuda", () => { $("ayudaBtn").onclick = () => $("ayuda").showModal(); });
 paso("jornada", () => { $("jornada").addEventListener("input", () => { const p = perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar("plan"); pintarSueldo(); } }); });
 paso("adicional", () => { if (PER_HOY.quin === "1") $("adicOn").checked = false; });
 paso("pantalla", () => $("modo").onchange());

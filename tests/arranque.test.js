@@ -18,3 +18,13 @@ test("novedades: salen la primera vez y después de actualizar, una sola vez", {
   delete guardado.mr_nov_pend; guardado.mr_ult_version = "2.3.0";
   app = abrirApp(guardado); await espera(2800); assert.ok(panel(app), "después de actualizar"); assert.match(panel(app).textContent, /Novedades/); app.cerrar();
 });
+
+require("node:test")("ayuda: el botón abre el cartel y la app no nombra a Cloudflare", {skip: require("./helpers").SIN_JSDOM}, () => {
+  const assert = require("node:assert/strict"), app = require("./helpers").abrirApp();
+  try {
+    app.ev('$("ayuda").showModal = () => { window.__abierta = true; }; $("ayudaBtn").onclick()');
+    assert.equal(app.w.__abierta, true);
+    const b = app.w.document.body.cloneNode(true); b.querySelectorAll("script").forEach(x => x.remove());
+    assert.doesNotMatch(b.innerHTML, /cloudflare/i); assert.deepEqual(app.errores, []);
+  } finally { app.cerrar(); }
+});

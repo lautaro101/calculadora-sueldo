@@ -12,8 +12,8 @@ test("rrhh: total remunerativo por debajo del básico avisa y explica por qué",
   const app = abrirApp({}, new Date("2026-11-19T10:00:00"));
   try {
     const r = alertas(app, det({"Horas normales": 400000}, 400000, 500000), []);
-    assert.ok(r.some(t => /por debajo del básico/.test(t)), "dice que quedó por debajo del básico");
-    assert.ok(r.some(t => RRHH.test(t)) && /mal liquidado/.test(r[r.length - 1]));
+    assert.ok(r.some(t => /menos que tu básico/.test(t)), "dice que quedó por debajo del básico");
+    assert.ok(r.some(t => RRHH.test(t)) && /liquidación/.test(r[r.length - 1]));
   } finally { app.cerrar(); }
 });
 
@@ -56,7 +56,7 @@ test("pantalla principal: el aviso sale debajo del recibo cuando las faltas deja
   try {
     app.ev('$("modo").value = "mes"; $("quin").value = "2"; $("faltas").value = "3"; pintarSueldo()');
     const caja = app.w.document.getElementById("rrhhAv");
-    assert.match(caja.textContent, /por debajo del básico/); assert.match(caja.textContent, /Hablá con Recursos Humanos/);
+    assert.match(caja.textContent, /menos que tu básico/); assert.match(caja.textContent, /Hablá con Recursos Humanos/);
     app.ev('$("faltas").value = "0"; pintarSueldo()');
     assert.equal(caja.textContent, "");
     assert.deepEqual(app.errores, []);

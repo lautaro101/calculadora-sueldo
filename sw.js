@@ -72,7 +72,7 @@ async function revisarAvisos() {
   for (const a of p) { await self.registration.showNotification(a.titulo, {body: a.cuerpo, icon: "icon-192.png", badge: "icon-192.png", tag: a.key}); ya.push(a.key); }
   if (p.length) await guardarAv("avisados.json", ya.slice(-80));
 }
-// Aviso que manda el servidor de Cloudflare con la app cerrada. Se anota como ya mostrado para que la app no lo repita.
+// Aviso que manda el servidor con la app cerrada. Se anota como ya mostrado para que la app no lo repita.
 self.addEventListener("push", e => {
   let a; try { a = e.data.json(); } catch (x) { return; }
   e.waitUntil(Promise.all([self.registration.showNotification(a.titulo, {body: a.cuerpo, icon: "icon-192.png", badge: "icon-192.png", tag: a.key}),
