@@ -756,11 +756,12 @@ window.addEventListener("load", function () { setTimeout(function () { try {
     <div class="hctl" style="margin-top:0"><span class="nota" style="align-self:center">Mostrar</span>
       <button type="button" class="btn2" data-hv="rango:6">6</button><button type="button" class="btn2" data-hv="rango:12">12</button><button type="button" class="btn2" data-hv="rango:t">Todos</button></div>
     <div id="hSum"></div>
-    <div id="hWhy" class="hwhy"></div>
-    <div id="hAlert"></div>
+        <div id="hAlert"></div>
     <div id="hKpi"></div>
     <div id="hChart"></div>
     <div id="hDet"></div>
+<div id="hWhy" class="hwhy"></div>
+<div id="hAnio"></div>
     <div id="hList"></div>
     <p class="nota" id="hNota"></p>
   </section>
@@ -1950,6 +1951,67 @@ function sumaDet(a, b) {                                  // un mes = dos quince
   [a, b].forEach(d => Object.keys(d.rem).forEach(l => { rem[l] = [(rem[l] ? rem[l][0] : 0) + d.rem[l][0], null]; }));
   return {rem, nr: a.nr + b.nr, td: a.td + b.td, tr: a.tr + b.tr, neto: a.neto + b.neto};
 }
+// ---------- historial: resumen del año, editar y borrar ----------
+function pintarAnio(out, P) {
+  const L = out.filter(p => p.anio === P.anio), total = L.reduce((t, p) => t + p.v, 0), meses = new Set(L.map(p => p.per)).size;
+  const fila = (a, b) => `<div class="r"><span>${a}</span><span class="a">${b}</span></div>`;
+  $("hAnio").innerHTML = `<h3 style="margin:18px 0 2px;font-size:.95rem">Resumen ${esc(P.anio)} (${HV.met === "neto" ? "neto" : "bruto"})</h3>` +
+    fila("Total guardado", money(total)) + fila("Promedio por mes", money(total / meses)) + fila("Meses con datos", meses) +
+    '<p class="nota">Suma solo lo que guardaste; no incluye el aguinaldo.</p>';
+}
+const puedeEditar = p => { const h = S.hist[p.per] || {}; return p.q > 0 || num(h.m) > 0 || !!h.nm; };   // un mes armado con dos quincenas se edita en «Quincenas»
+function borrarCobro(per, q) {                                // la entrada queda (vacía y con fecha nueva) para que la copia en archivo no la reviva
+  const h = S.hist[per]; if (!h) return;
+  const derivado = q === 0 && !(num(h.m) > 0 || h.nm);
+  (derivado ? [1, 2] : [q]).forEach(k => {
+    if (k === 0) { h.m = ""; delete h.nm; } else { h[k === 1 ? "a" : "b"] = ""; h[k === 1 ? "n1" : "n2"] = null; }
+    ["det", "snap", "real"].forEach(c => { if (h[c]) delete h[c][k]; });
+  });
+  h.t = Date.now(); guardar(); HV.sel = ""; pintarHist(); pintarMeses(); pintarSac(); pintarSueldo();
+}
+function editarCobro(per, q, neto, bruto) {
+  const h = S.hist[per]; if (!h || !(bruto > 0) || !(neto >= 0)) return false;
+  const txt = String(r2(bruto)).replace(".", ",");
+  if (q === 0) { h.m = txt; h.nm = r2(neto); } else { h[q === 1 ? "a" : "b"] = txt; h[q === 1 ? "n1" : "n2"] = r2(neto); }
+  const d = h.det && h.det[q]; if (d) { d.neto = r2(neto); d.tr = r2(bruto); }
+  h.t = Date.now(); guardar(); pintarHist(); pintarMeses(); pintarSac(); pintarSueldo(); return true;
+}
+$("hDet").addEventListener("click", e => {
+  const b = e.target.closest("[data-acc]"); if (!b) return;
+  const i = HV.sel.lastIndexOf(":"), per = HV.sel.slice(0, i), q = +HV.sel.slice(i + 1), h = S.hist[per]; if (!h) return;
+  if (b.dataset.acc === "borrar") {
+    const dos = q === 0 && !(num(h.m) > 0 || h.nm);
+    if (confirm("¿Borrar este cobro" + (dos ? " (las dos quincenas del mes)" : "") + "? No se puede deshacer.")) borrarCobro(per, q);
+  } else if (b.dataset.acc === "editar") {
+    const bruto = num(q === 0 ? h.m : q === 1 ? h.a : h.b), neto = (q === 0 ? h.nm : q === 1 ? h.n1 : h.n2) || (h.real || {})[q] || 0;
+    const snap = (h.snap || {})[q], conHoras = snap && (h.det || {})[q];
+    $("hEdit").innerHTML = (conHoras ? camposHoras(snap, q, per)
+      : '<p class="nota">Este cobro no tiene las horas guardadas, solo los totales.</p>' + campoEd('id="hEdNeto"', "Neto cobrado", String(neto).replace(".", ",")) + campoEd('id="hEdBruto"', "Bruto (remunerativo)", String(bruto).replace(".", ","))) +
+      '<button type="button" class="btn2 pri" data-acc="ok" style="margin-top:8px">Guardar cambios</button>';
+  } else if ($("hEdit").querySelector("[data-ed]")) {
+    if (!editarHoras(per, q, [...$("hEdit").querySelectorAll("[data-ed]")].map(x => [x.dataset.ed, x.dataset.k, num(x.value)]))) alert("Revisá las horas y los valores.");
+  } else if (!editarCobro(per, q, num($("hEdNeto").value), num($("hEdBruto").value))) alert("Revisá los importes: el bruto tiene que ser mayor a cero.");
+});
+const campoEd = (attrs, t, v) => `<label style="display:block;margin-top:8px">${t}<input ${attrs} inputmode="decimal" value="${v}" style="width:100%;height:40px;padding:0 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink)"></label>`;
+function camposHoras(snap, q, per) {
+  const activos = calcItems(snap.items, q, snap.red, undefined, per).activos;
+  return snap.items.filter(x => activos.has(x.id) && x.t !== "desc").map(x => {
+    const k = x.f === "cant" ? "cant" : x.f === "pct" ? "p" : "m", n = esc(x.n || "Concepto");
+    const valor = x.f === "cant" && !(x.ref && snap.items.some(y => y.id === x.ref)) ? campoEd(`data-ed="${esc(x.id)}" data-k="u"`, "Valor de " + n, fmtIn(x.u)) : "";
+    return valor + campoEd(`data-ed="${esc(x.id)}" data-k="${k}"`, n + (k === "p" ? " (%)" : k === "m" ? " ($)" : unidDe(x.n) ? " (" + unidDe(x.n) + ")" : ""), fmtIn(x[k]));
+  }).join("");
+}
+function editarHoras(per, q, cambios) {                       // cambios: [[id, campo, valor]]; no toca el perfil, solo ese cobro
+  const h = S.hist[per], snap = h && h.snap && h.snap[q], viejo = h && h.det && h.det[q]; if (!snap || !viejo) return false;
+  const extra = r2(viejo.td - calcItems(snap.items, q, snap.red, undefined, per).totalDesc);   // adelanto u otro descuento de esa vez
+  const items = clonar(snap.items);
+  cambios.forEach(([id, k, v]) => { const x = items.find(y => String(y.id) === id); if (x) x[k] = v; });
+  const c = calcItems(items, q, snap.red, extra > 0.005 ? [["Adelanto / otros descuentos", "", extra, "", "", ""]] : [], per);
+  if (!(c.totalRem > 0)) return false;
+  snap.items = items;
+  h.det[q] = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto, bm: c.basicoMonto};
+  return editarCobro(per, q, c.neto, c.totalRem);
+}
 function detPunto(p) {
   const d = (S.hist[p.per] || {}).det || {};
   if (p.q) return d[p.q] || null;
@@ -2010,7 +2072,7 @@ function pintarPorque(out, last) {
     $("hWhy").innerHTML = '<p class="nota">Para ver por qué cambió lo que cobrás necesito los dos recibos guardados con esta versión de la app. Los que guardaste antes solo tienen el total.</p>';
   } else {
     const ch = explicarCambio(da, db, bruto).slice(0, 6);
-    $("hWhy").innerHTML = ch.length ? '<h3 style="margin:18px 0 2px;font-size:.95rem">Por qué cambió</h3>' + ch.map(c =>
+    $("hWhy").innerHTML = ch.length ? '<h3 style="margin:18px 0 2px;font-size:.95rem">Por qué cambió</h3><p class="nota">Comparado con ' + esc(out[i - 1].txt) + ". Lo que más pesó: <b>" + esc(ch[0][0]) + "</b> (" + signo(ch[0][2]) + ").</p>" + ch.map(c =>
       '<div class="r"><span>' + esc(c[0]) + (c[1] ? ' <span class="d">' + esc(c[1]) + '</span>' : "") + '</span><span class="a ' + (c[2] > 0 ? "up" : "dn") + '">' + signo(c[2]) + '</span></div>').join("") : "";
   }
   if (db) {
@@ -3294,7 +3356,7 @@ function pintarHist() {
   $("hNota").textContent = sinNeto ? `Hay ${sinNeto} ${sinNeto === 1 ? "mes cargado" : "meses cargados"} a mano en Aguinaldo que no tienen neto guardado. Pasá a "Bruto" para verlos.` : "";
   if (!n) {
     $("hSum").innerHTML = `<div class="aviso">Todavía no hay ${HV.tipo === "q" ? "quincenas" : "meses"} ${HV.met === "neto" ? "con neto guardado" : (HV.tipo === "q" ? "guardadas" : "guardados")}. En la pestaña Sueldo calculá un recibo y tocá "Guardar para el SAC".</div>`;
-    $("hKpi").innerHTML = $("hChart").innerHTML = $("hDet").innerHTML = $("hList").innerHTML = ""; return;
+    $("hAnio").innerHTML = $("hKpi").innerHTML = $("hChart").innerHTML = $("hDet").innerHTML = $("hList").innerHTML = ""; return;
   }
   const last = V[n - 1], met = HV.met === "neto" ? "neto" : "bruto";
   if (!V.some(p => p.key === HV.sel)) HV.sel = last.key;
@@ -3304,7 +3366,8 @@ function pintarHist() {
     $("hSum").innerHTML = d === 0 ? `<div class="ok">${esc(last.txt)}: <b>${money(last.v)}</b> ${met}, igual que ${esc(ant)}.</div>`
       : `<div class="${d > 0 ? "ok" : "aviso"}">${esc(last.txt)}: <b>${money(last.v)}</b> ${met}.<br>${d > 0 ? "Ganaste" : "Cobraste"} <b>${money(Math.abs(d))}</b> ${d > 0 ? "más" : "menos"} (${d > 0 ? "+" : MENOS}${fmt.format(Math.abs(pct))}%) que en ${esc(ant)}.</div>`;
   }
-  pintarPorque(out, last);
+  pintarPorque(out, V.find(p => p.key === HV.sel) || last);
+  pintarAnio(out, V.find(p => p.key === HV.sel) || last);
   // resumen del período mostrado
   const prom = V.reduce((s, p) => s + p.v, 0) / n, mejor = V.reduce((m, p) => p.v > m.v ? p : m), cambio = n > 1 ? (last.v - V[0].v) / V[0].v * 100 : null;
   $("hKpi").innerHTML = `<div class="kpis"><div><small>Promedio</small><b>${peso0(prom)}</b></div><div><small>Mejor</small><b>${peso0(mejor.v)}</b><small>${esc(mejor.txt)}</small></div>` +
@@ -3340,6 +3403,7 @@ function pintarHist() {
     else if (P.real) det += `<div class="hd-s">Neto del recibo (sin cálculo de la app guardado).</div>`;
     else if (P.q !== 0 || P.calc) det += `<div class="hd-s">¿Cuánto cobraste realmente? <input data-real="${esc(P.per)}:${P.q}" inputmode="decimal" placeholder="neto del recibo" style="width:130px;height:30px;margin-left:4px;padding:0 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--ink)"></div>`;
   }
+  det += `<div style="display:flex;gap:8px;margin-top:10px">${puedeEditar(P) ? '<button type="button" class="btn2" data-acc="editar">Editar</button>' : ""}<button type="button" class="btn2" data-acc="borrar">Borrar</button></div><div id="hEdit"></div>`;
   $("hDet").innerHTML = det + "</div>";
   // lista agrupada por mes (la más nueva arriba)
   const meses = []; V.slice().reverse().forEach(p => { let m = meses.find(x => x.per === p.per); if (!m) meses.push(m = {per: p.per, l: []}); m.l.push(p); });

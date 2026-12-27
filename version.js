@@ -1,10 +1,13 @@
 /* ÚNICO lugar donde cambiás la versión de Mi Recibo.
    Para publicar algo nuevo: cambiá APP_VERSION (por ejemplo "2.3.1") y escribí en APP_NOVEDADES una línea de qué cambió.
    Subí este archivo junto con index.html y sw.js. Lo leen la página y el service worker, y el aviso de actualización muestra las novedades. */
-self.APP_VERSION = "2.5.0";
-self.APP_NOVEDADES = "Nuevo botón de Ayuda y aviso de Recursos Humanos más directo, con las posibles causas.";
+self.APP_VERSION = "2.6.2";
+self.APP_NOVEDADES = "Arreglo: el resumen del año ya no queda con datos viejos cuando borrás todos los cobros.";
 /* Lista de novedades, de la más nueva a la más vieja: [versión, qué cambió]. Al publicar algo nuevo, agregá arriba una línea con la nueva versión. */
 self.APP_HISTORIAL = [
+  ["2.6.2", "Arreglo: el resumen del año ya no queda con datos viejos cuando borrás todos los cobros."],
+  ["2.6.1", "Historial: al editar un cobro cambiás las horas, el valor y los adicionales, y se recalcula solo."],
+  ["2.6.0", "Historial: podés editar o borrar cobros, ver el resumen del año y por qué cambió cualquier cobro que elijas."],
   ["2.5.0", "Nuevo botón de Ayuda y aviso de Recursos Humanos más directo, con las posibles causas."],
   ["2.4.9", "Arreglo: ahora sí se puede cambiar la jornada semanal a 48 hs."],
   ["2.4.8", "Arreglo: «Actualizar feriados desde internet» ahora usa otra fuente (ArgentinaDatos)."],
