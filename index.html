@@ -2006,7 +2006,7 @@ function perfilRepicky() {                                   // el aviso de hora
 }
 function avisoHoras(c, per) {
   const pf = perfilRepicky(); if (!pf) return null;
-  const m = /^(\d{4})-(\d{2})$/.exec(per || ""), linea = c.rem.find(x => x[0] === "Horas normales"), hs = linea ? +linea[4] : 0;
+  const m = /^(\d{4})-(\d{2})$/.exec(per || ""), linea = c.rem.find(x => /^\s*(horas?|hs\.?)\s*normal/i.test(x[0])), hs = linea ? +linea[4] : 0;
   if (!m || (c.quin !== 1 && c.quin !== 2) || !(hs > 0)) return null;
   const y = +m[1], mo = +m[2] - 1, ult = c.quin === 1 ? 15 : new Date(y, mo + 1, 0).getDate(), diaria = (+pf.jornada || 45) / 5;
   let dias = 0;
@@ -3435,17 +3435,13 @@ function pintarCobro() {
 }
 $("cobroN").onchange = () => { S.cfg.cobro = $("cobroN").value; guardar("cfg"); pintarCobro(); };
 $("cobroFer").onchange = () => { S.cfg.fer = $("cobroFer").value.trim(); guardar("cfg"); pintarCobro(); };
-// ---------- feriados: se bajan solos de internet (nolaborables.com.ar, datos del calendario oficial) ----------
+// ---------- feriados: se bajan solos de internet (api.argentinadatos.com, API pública no oficial) ----------
 async function bajarFeriados(anio) {
-  const r = await fetch("https://nolaborables.com.ar/api/v2/feriados/" + anio, {cache: "no-store"});
+  const r = await fetch("https://api.argentinadatos.com/v1/feriados/" + anio, {cache: "no-store"});
   if (!r.ok) throw new Error("http " + r.status);
-  const L = await r.json(); if (!Array.isArray(L) || !L.length) throw new Error("sin datos");
-  const out = [];
-  L.forEach(h => {
-    if (!h || h.opcional) return;                                   // los optativos (religiosos, de colectividades) no son feriado para todos
-    const dia = h.tipo === "trasladable" && h.traslado ? h.traslado : h.dia;   // si se trasladó, vale el día nuevo
-    if (h.mes >= 1 && h.mes <= 12 && dia >= 1 && dia <= 31) out.push(anio + "-" + String(h.mes).padStart(2, "0") + "-" + String(dia).padStart(2, "0"));
-  });
+  const L = await r.json();                                          // [{fecha: "2026-01-01", tipo, nombre}]
+  const out = (Array.isArray(L) ? L : []).map(h => h && h.fecha).filter(f => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f) && f.startsWith(anio + "-"));
+  if (!out.length) throw new Error("sin datos");
   return out;
 }
 function pintarFerAuto(msg, tipo) {
@@ -3831,7 +3827,7 @@ paso("modo", () => { $("quin").value = PER_HOY.quin; $("modo").value = PRIMERA &
 paso("botones", () => document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === $(seg.dataset.for).value)))));
 paso("perfiles", () => { asegurarPerfiles(); sincHoraDeItems(); });
 paso("config", pintarCfg); paso("meses", pintarMeses); paso("pdf", iniciarPdf);
-paso("jornada", () => { $("jornada").addEventListener("change", () => { const p = perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar("plan"); pintarSueldo(); } }); });
+paso("jornada", () => { $("jornada").addEventListener("input", () => { const p = perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar("plan"); pintarSueldo(); } }); });
 paso("adicional", () => { if (PER_HOY.quin === "1") $("adicOn").checked = false; });
 paso("pantalla", () => $("modo").onchange());
 // Si la app quedó abierta y cambió la quincena, se pasa sola. Dentro de la misma quincena respeta lo que elegiste a mano.

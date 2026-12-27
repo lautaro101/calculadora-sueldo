@@ -50,3 +50,12 @@ test("los feriados en fin de semana no avisan", {skip: SIN_JSDOM}, () => {
     assert.ok([...dias].every(d => d >= 1 && d <= 5));
   } finally { app.cerrar(); }
 });
+
+require("node:test")("feriados: lee el formato de ArgentinaDatos", {skip: require("./helpers").SIN_JSDOM}, async () => {
+  const assert = require("node:assert/strict"), app = require("./helpers").abrirApp();
+  try {
+    app.w.fetch = async () => ({ok: true, json: async () => [{fecha: "2027-01-01", tipo: "inamovible", nombre: "Año nuevo"}, {fecha: "mal"}]});
+    assert.equal(app.ev("typeof bajarFeriados"), "function");
+    assert.equal(JSON.stringify(await app.ev("bajarFeriados(2027)")), '["2027-01-01"]');
+  } finally { app.cerrar(); }
+});
