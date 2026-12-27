@@ -1125,7 +1125,7 @@ function pintarSueldo() {
     c.totalDesc, c.desc, c.neto, "Neto a cobrar");
   publicar("S", {lbl: "Neto a cobrar", per, neto: c.neto, bruto: r2(c.totalRem + c.totalNorem), desc: c.totalDesc});
   if ($("modo").value === "gen" && GEN) GEN.refrescar();
-  try { const pr = perfilRepicky(); $("jornadaBox").hidden = !pr; if (pr) $("jornada").value = String(pr.jornada || 45);
+  try { const pr = perfilRepicky(); const hora = $("modo").value === "hora"; $("jornadaBox").hidden = !pr && !hora; if (pr || hora) $("jornada").value = String((hora ? S.cfg.jornada : pr.jornada) || 45);
     const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
     const li = L => '<ul style="margin:6px 0 0;padding-left:18px">' + L.map(t => "<li>" + esc(t) + "</li>").join("") + "</ul>";
     $("rrhhAv").innerHTML = hay ? '<div class="aviso" style="border:2px solid var(--warn);font-size:.95rem"><b style="font-size:1.05rem">⚠ Hablá con Recursos Humanos</b>' + li(al.filter(t => t !== RRHH_TXT)) +
@@ -2084,14 +2084,16 @@ function pintarPorque(out, last) {
     if (al) $("hAlert").innerHTML = al.length ? al.map(t => '<div class="aviso" style="margin-top:8px">' + esc(t) + '</div>').join("") : '<div class="ok" style="margin-top:8px">Nada raro comparado con tus últimos cobros.</div>';
   }
 }
+// Vale para "Por hora" y para el perfil Repicky.
 // Horas normales que deberían venir en la quincena: días de lunes a viernes (sin feriados) x jornada diaria.
 // Es aproximado (no sabe qué días trabaja cada uno), por eso solo avisa si falta un día entero o más.
-function perfilRepicky() {                                   // el aviso de horas es solo para el perfil de Repicky
+function perfilRepicky() {                                   // perfil Repicky de "Mi recibo"
   const p = $("modo").value === "gen" ? perfilActual() : null;
   return p && !p.def && /repicky/i.test(p.nombre || "") ? p : null;
 }
 function avisoHoras(c, per) {
-  const pf = perfilRepicky(); if (!pf) return null;
+  const hora = $("modo").value === "hora", pf = hora ? {jornada: S.cfg.jornada} : perfilRepicky(); if (!pf) return null;
+  if (hora && ["vh", "hsN"].every(id => $(id).value === $(id).defaultValue)) return null;   // con los números de ejemplo no se avisa
   const m = /^(\d{4})-(\d{2})$/.exec(per || ""), linea = c.rem.find(x => /^\s*(horas?|hs\.?)\s*normal/i.test(x[0])), hs = linea ? +linea[4] : 0;
   if (!m || (c.quin !== 1 && c.quin !== 2) || !(hs > 0)) return null;
   const y = +m[1], mo = +m[2] - 1, ult = c.quin === 1 ? 15 : new Date(y, mo + 1, 0).getDate(), diaria = (+pf.jornada || 45) / 5;
@@ -3916,7 +3918,7 @@ paso("botones", () => document.querySelectorAll(".seg").forEach(seg => seg.query
 paso("perfiles", () => { asegurarPerfiles(); sincHoraDeItems(); });
 paso("config", pintarCfg); paso("meses", pintarMeses); paso("pdf", iniciarPdf);
 paso("ayuda", () => { $("ayudaBtn").onclick = () => $("ayuda").showModal(); });
-paso("jornada", () => { $("jornada").addEventListener("input", () => { const p = perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar("plan"); pintarSueldo(); } }); });
+paso("jornada", () => { $("jornada").addEventListener("input", () => { const hora = $("modo").value === "hora", p = hora ? S.cfg : perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar(hora ? "cfg" : "plan"); pintarSueldo(); } }); });
 paso("adicional", () => { if (PER_HOY.quin === "1") $("adicOn").checked = false; });
 paso("pantalla", () => $("modo").onchange());
 // Si la app quedó abierta y cambió la quincena, se pasa sola. Dentro de la misma quincena respeta lo que elegiste a mano.

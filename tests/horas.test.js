@@ -27,3 +27,15 @@ test("horas de menos: reconoce «Hs Normales»", {skip: SIN_JSDOM}, () => {
     assert.match(caja(app), /Te faltan/);
   } finally { app.cerrar(); }
 });
+
+test("horas de menos: también en «Por hora», con 30 hs avisa y con la quincena completa no", {skip: SIN_JSDOM}, () => {
+  const app = abrirApp({}, new Date("2026-12-27T10:00:00"));
+  try {
+    app.ev('$("modo").value = "hora"; $("quin").value = "2"; $("per").value = "2026-12"; $("vh").value = "7000"; $("hsN").value = "30"; $("hsF").value = "9"; pintarSueldo()');
+    assert.ok(!oculto(app));
+    assert.match(caja(app), /Te faltan 69 hs/); assert.match(caja(app), /Hablá con Recursos Humanos/);
+    app.ev('$("hsN").value = "99"; pintarSueldo()');
+    assert.equal(caja(app), "");
+    assert.deepEqual(app.errores, []);
+  } finally { app.cerrar(); }
+});
