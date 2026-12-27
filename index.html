@@ -620,6 +620,7 @@ window.addEventListener("load", function () { setTimeout(function () { try {
           <button type="button" role="radio" data-v="hora">Por hora</button>
           <button type="button" role="radio" data-v="mes">Mensual</button></div></div>
       <select id="quin" hidden><option value="1">1</option><option value="2">2</option><option value="0">0</option></select>
+<div class="fld" id="jornadaBox" hidden><label for="jornada">Jornada semanal</label><select id="jornada" style="width:100%;height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--ink)"><option value="45">45 hs</option><option value="48">48 hs</option></select></div>
       <select id="modo" hidden><option value="gen">gen</option><option value="hora">hora</option><option value="mes">mes</option></select>
     </section>
 
@@ -1104,7 +1105,8 @@ function pintarSueldo() {
     c.totalDesc, c.desc, c.neto, "Neto a cobrar");
   publicar("S", {lbl: "Neto a cobrar", per, neto: c.neto, bruto: r2(c.totalRem + c.totalNorem), desc: c.totalDesc});
   if ($("modo").value === "gen" && GEN) GEN.refrescar();
-  try { const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
+  try { const pr = perfilRepicky(); $("jornadaBox").hidden = !pr; if (pr) $("jornada").value = String(pr.jornada || 45);
+    const al = alertasActuales(), hay = al && al.some(t => /Hablá con Recursos Humanos/.test(t));   // en la pantalla principal solo sale cuando hay motivo para hablar con Recursos Humanos
     $("rrhhAv").innerHTML = hay ? al.map(t => '<p class="aviso">' + esc(t) + "</p>").join("") : ""; } catch (e) { $("rrhhAv").innerHTML = ""; }
   const h = S.hist[$("per").value];
   $("mesTotal").innerHTML = (h && h.n1 != null && h.n2 != null)
@@ -1996,11 +1998,32 @@ function pintarPorque(out, last) {
     if (al) $("hAlert").innerHTML = al.length ? al.map(t => '<div class="aviso" style="margin-top:8px">' + esc(t) + '</div>').join("") : '<div class="ok" style="margin-top:8px">Nada raro comparado con tus últimos cobros.</div>';
   }
 }
+// Horas normales que deberían venir en la quincena: días de lunes a viernes (sin feriados) x jornada diaria.
+// Es aproximado (no sabe qué días trabaja cada uno), por eso solo avisa si falta un día entero o más.
+function perfilRepicky() {                                   // el aviso de horas es solo para el perfil de Repicky
+  const p = $("modo").value === "gen" ? perfilActual() : null;
+  return p && !p.def && /repicky/i.test(p.nombre || "") ? p : null;
+}
+function avisoHoras(c, per) {
+  const pf = perfilRepicky(); if (!pf) return null;
+  const m = /^(\d{4})-(\d{2})$/.exec(per || ""), linea = c.rem.find(x => x[0] === "Horas normales"), hs = linea ? +linea[4] : 0;
+  if (!m || (c.quin !== 1 && c.quin !== 2) || !(hs > 0)) return null;
+  const y = +m[1], mo = +m[2] - 1, ult = c.quin === 1 ? 15 : new Date(y, mo + 1, 0).getDate(), diaria = (+pf.jornada || 45) / 5;
+  let dias = 0;
+  for (let d = c.quin === 1 ? 1 : 16; d <= ult; d++) { const w = new Date(y, mo, d).getDay(); if (w >= 1 && w <= 5) dias++; }
+  const esperadas = (dias - feriadosDelPeriodo(per, c.quin).length) * diaria, faltan = esperadas - hs;
+  if (faltan < diaria - 0.01) return null;
+  const n = x => String(Math.round(x * 10) / 10).replace(".", ",");
+  return "Te figuran " + n(hs) + " hs normales y para esta quincena serían unas " + n(esperadas) + ": hay " + n(faltan) + " hs de menos. Revisá si es por una falta, licencia o vacaciones.";
+}
 function alertasActuales() {                              // para revisar el recibo cargado ANTES de guardarlo
   const c = calcSueldo(), per = $("per").value, dets = [];
   Object.keys(S.hist).sort().forEach(k => { const d = (S.hist[k].det || {})[c.quin]; if (d && k !== per && k < per) dets.push(d); });
   const det = {rem: Object.fromEntries(c.rem.map(x => [x[0], [x[2], x[4] === "" || x[4] == null ? null : +x[4]]])), nr: c.totalNorem, td: c.totalDesc, tr: c.totalRem, neto: c.neto, bm: c.basicoMonto};
-  return alertasConRRHH(det, dets);
+  const al = alertasConRRHH(det, dets), h = avisoHoras(c, per);
+  if (!h) return al;
+  const out = (al || []).filter(t => !/^Hablá con Recursos Humanos/.test(t));
+  return [h, ...out, "Hablá con Recursos Humanos si no esperabas esto: el recibo puede estar mal liquidado."];
 }
 
 // ---------- lector de recibos (texto de PDF o de la foto -> datos del empleado) ----------
@@ -3800,12 +3823,23 @@ if (/android/i.test(navigator.userAgent) && !esApp() && !instOculto()) {   // Br
 const paso = (nom, f) => { try { f(); } catch (e) { (window.__fallos = window.__fallos || []).push(nom + ": " + (e && e.message || e)); try { console.error("Mi Recibo, paso " + nom, e); } catch (x) {} } };
 paso("version", () => { $("pieV").textContent = "Mi Recibo · versión " + window.APP_VERSION; console.info("Mi Recibo v" + window.APP_VERSION); });
 const hoy = new Date();
-paso("fecha", () => { $("per").value = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0"); $("sacAnio").value = hoy.getFullYear(); });
-paso("modo", () => { $("quin").value = "2"; $("modo").value = PRIMERA && !Object.keys(S.hist).length ? "gen" : (S.modo || (S.plan.items.length || PRIMERA ? "gen" : "hora")); $("sacSem").value = hoy.getMonth() < 6 ? "1" : "2"; });
+// Quincena según la fecha del día: del 1 al 15 es la 1ª, del 16 a fin de mes la 2ª.
+const periodoDe = f => ({per: f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0"), quin: f.getDate() <= 15 ? "1" : "2"});
+let PER_HOY = periodoDe(hoy);
+paso("fecha", () => { $("per").value = PER_HOY.per; $("sacAnio").value = hoy.getFullYear(); });
+paso("modo", () => { $("quin").value = PER_HOY.quin; $("modo").value = PRIMERA && !Object.keys(S.hist).length ? "gen" : (S.modo || (S.plan.items.length || PRIMERA ? "gen" : "hora")); $("sacSem").value = hoy.getMonth() < 6 ? "1" : "2"; });
 paso("botones", () => document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === $(seg.dataset.for).value)))));
 paso("perfiles", () => { asegurarPerfiles(); sincHoraDeItems(); });
 paso("config", pintarCfg); paso("meses", pintarMeses); paso("pdf", iniciarPdf);
+paso("jornada", () => { $("jornada").addEventListener("change", () => { const p = perfilRepicky(); if (p) { p.jornada = +$("jornada").value; guardar("plan"); pintarSueldo(); } }); });
+paso("adicional", () => { if (PER_HOY.quin === "1") $("adicOn").checked = false; });
 paso("pantalla", () => $("modo").onchange());
+// Si la app quedó abierta y cambió la quincena, se pasa sola. Dentro de la misma quincena respeta lo que elegiste a mano.
+paso("quincena", () => document.addEventListener("visibilitychange", () => {
+  const n = periodoDe(new Date()); if (document.hidden || (n.per === PER_HOY.per && n.quin === PER_HOY.quin)) return;
+  PER_HOY = n; $("per").value = n.per; $("per").dispatchEvent(new Event("input", {bubbles: true}));
+  const b = document.querySelector('.seg[data-for="quin"] button[data-v="' + n.quin + '"]'); if (b) b.click();
+}));
 paso("sync", pintarSync);
 paso("fuentes", () => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitAmt($("heroValS")); fitAmt($("heroValC")); }); });
 window.__listo = true;

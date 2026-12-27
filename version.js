@@ -1,10 +1,13 @@
 /* ÚNICO lugar donde cambiás la versión de Mi Recibo.
    Para publicar algo nuevo: cambiá APP_VERSION (por ejemplo "2.3.1") y escribí en APP_NOVEDADES una línea de qué cambió.
    Subí este archivo junto con index.html y sw.js. Lo leen la página y el service worker, y el aviso de actualización muestra las novedades. */
-self.APP_VERSION = "2.4.3";
-self.APP_NOVEDADES = "El aviso de «Hablá con Recursos Humanos» ahora también sale en la pantalla principal, debajo del recibo, cuando el total remunerativo queda por debajo del básico o falta algo que venías cobrando.";
+self.APP_VERSION = "2.4.6";
+self.APP_NOVEDADES = "El aviso de horas de menos es solo para el perfil Repicky, y cada perfil guarda su jornada fija de 45 o 48 hs.";
 /* Lista de novedades, de la más nueva a la más vieja: [versión, qué cambió]. Al publicar algo nuevo, agregá arriba una línea con la nueva versión. */
 self.APP_HISTORIAL = [
+  ["2.4.6", "El aviso de horas de menos es solo para el perfil Repicky, y cada perfil guarda su jornada fija de 45 o 48 hs."],
+  ["2.4.5", "Nuevo aviso de horas de menos: elegís tu jornada (45 hs, 48 hs o rotando) y, si las horas normales de la quincena quedan un día o más por debajo, te avisa."],
+  ["2.4.4", "La app elige sola la quincena y el mes según la fecha: del 1 al 15 la 1ª, del 16 a fin de mes la 2ª. La podés cambiar a mano cuando quieras."],
   ["2.4.3", "El aviso de «Hablá con Recursos Humanos» ahora también sale en la pantalla principal, debajo del recibo, cuando el total remunerativo queda por debajo del básico o falta algo que venías cobrando."],
   ["2.4.2", "Nuevo aviso de «Hablá con Recursos Humanos». Aparece cuando el total remunerativo de un recibo queda por debajo del básico que te corresponde, cuando falta un concepto que venías cobrando (por ejemplo un premio) o cuando el neto es mucho más bajo que lo habitual. Lo ves al cargar un recibo y en el historial. Las horas extras y los premios no cuentan para comparar con el básico."],
   ["2.4.1", "Limpieza interna: se sacaron del proyecto archivos que quedaron de otra app y que Mi Recibo no usaba. No cambia nada de lo que ves ni de tus datos."],
