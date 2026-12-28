@@ -22,5 +22,5 @@ export async function enviar(sub, aviso, jwk, contacto) {
   const k = await S.importKey("jwk", jwk, {name: "ECDSA", namedCurve: "P-256"}, false, ["sign"]);
   const firma = b64(await S.sign({name: "ECDSA", hash: "SHA-256"}, k, te.encode(base)));
   return fetch(sub.endpoint, {method: "POST", body: await cifrar(sub, JSON.stringify(aviso)),
-    headers: {authorization: `vapid t=${base}.${firma}, k=${publica(jwk)}`, "content-encoding": "aes128gcm", ttl: "43200"}});
+    headers: {authorization: `vapid t=${base}.${firma}, k=${publica(jwk)}`, "content-encoding": "aes128gcm", ttl: "43200", urgency: "high"}});
 }
