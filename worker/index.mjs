@@ -45,6 +45,7 @@ export default {
         let cambio = false;
         for (const a of avisosPendientes(d.eventos, local, d.ya).slice(0, 10)) {
           const r = await enviar(d.sub, a, jwk, contacto(env));
+          console.log("aviso", name.slice(0, 10), a.key, "respuesta", r.status);
           if (r.status === 404 || r.status === 410) { await env.AVISOS.delete(name); cambio = false; break; }
           if (r.ok) { d.ya.push(a.key); cambio = true; }
         }
