@@ -797,7 +797,8 @@ window.addEventListener("load", function () { setTimeout(function () { try {
       <div class="fld" id="f_vacHs"><label for="vacHs">Horas por día (máximo 9)</label><input id="vacHs" inputmode="decimal"></div>
       <div class="fld" id="f_vacPct"><label for="vacPct">Antigüedad + presentismo + premio, en %</label><input id="vacPct" inputmode="decimal"></div>
       <div class="fld" id="f_vacMes"><label for="vacMes">Sueldo bruto mensual (con antigüedad)</label><input id="vacMes" inputmode="decimal"></div>
-      <div class="fld" id="f_vacVar"><label for="vacVar">Promedio por mes de extras y otros variables (últimos 6 o 12 meses)</label><input id="vacVar" inputmode="decimal"></div>
+      <div class="fld"><label for="vacProm">Promediar extras de</label><select id="vacProm"><option value="6">Últimos 6 meses</option><option value="12">Últimos 12 meses</option></select></div>
+      <div class="fld" id="f_vacVar"><label for="vacVar">Promedio por mes de extras y otros variables (vacío = sale del Historial)</label><input id="vacVar" inputmode="decimal"><p class="nota" id="vacVarInfo"></p></div>
     </section>
   </form>
 </div>
@@ -1951,7 +1952,7 @@ document.querySelectorAll(".seg").forEach(seg => {
 // ---------- pestañas y eventos ----------
 function pintarParitarias() { asegurarPerfiles(); const P = perfilActual(); $("parPerfil").textContent = P ? "Perfil: " + P.nombre + ". Los aumentos se aplican a los conceptos de ese perfil." : ""; pintarAum(); }
 // ---------- vacaciones (LCT arts. 150 a 155; la Ley 27.802 solo cambió el 154) ----------
-const VAC_IDS = ["vacAnio", "vacIngreso", "vacTrab", "vacTipo", "vacVh", "vacHs", "vacPct", "vacMes", "vacVar"];
+const VAC_IDS = ["vacAnio", "vacIngreso", "vacTrab", "vacTipo", "vacVh", "vacHs", "vacPct", "vacMes", "vacVar", "vacProm"];
 function habiles(a, b) { let n = 0; for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++; return n; }
 // días corridos según la antigüedad al 31/12 (art. 150); con menos de medio año trabajado, 1 cada 20 (art. 153)
 function diasVacaciones(ingreso, anio, trabajados) {
@@ -1965,13 +1966,31 @@ function diasVacaciones(ingreso, anio, trabajados) {
   return pasa(20) ? {dias: 35, regla: "más de 20 años de antigüedad"} : pasa(10) ? {dias: 28, regla: "de 10 a 20 años"}
     : pasa(5) ? {dias: 21, regla: "de 5 a 10 años"} : {dias: 14, regla: "hasta 5 años"};
 }
+// promedio por mes de extras y nocturnas guardadas en el Historial (art. 155 c). Un mes cuenta solo si está completo.
+function promedioVariables(hist, meses, hoy = new Date()) {
+  let suma = 0, n = 0, incompletos = 0;
+  for (let i = 0; i < meses; i++) {
+    const f = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+    const det = (hist[f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0")] || {}).det;
+    if (!det) continue;
+    const partes = det[0] ? [det[0]] : det[1] && det[2] ? [det[1], det[2]] : null;
+    if (!partes) { incompletos++; continue; }
+    partes.forEach(d => Object.entries(d.rem || {}).forEach(([nom, x]) => { if (/extra|50\s?%|100\s?%|noc/i.test(nom)) suma += x[0]; }));
+    n++;
+  }
+  return {prom: n ? Math.round(suma / n * 100) / 100 : 0, n, incompletos};
+}
 function pintarVac() {
   if (!$("vacAnio").value) $("vacAnio").value = new Date().getFullYear();
   const hora = $("vacTipo").value === "hora";
   ["vacVh", "vacHs", "vacPct"].forEach(i => $("f_" + i).hidden = !hora); $("f_vacMes").hidden = hora;
   const anio = parseInt($("vacAnio").value) || new Date().getFullYear(), v = diasVacaciones($("vacIngreso").value, anio, $("vacTrab").value.trim());
   const per = "Vacaciones " + anio, hs = Math.min(num($("vacHs").value, 8), 9);
-  const fijo = hora ? val("vacVh") * hs * (1 + val("vacPct") / 100) : val("vacMes") / 25, variable = val("vacVar") / 25;
+  const manual = $("vacVar").value.trim() !== "", auto = promedioVariables(S.hist, +$("vacProm").value || 6);
+  $("vacVarInfo").textContent = manual ? "Usando tu importe. Borralo para volver al del Historial."
+    : (auto.n ? `Del Historial: ${money(auto.prom)} por mes (${auto.n} ${auto.n === 1 ? "mes completo" : "meses completos"}).` : "No hay meses completos guardados en el Historial: se toma $ 0.")
+      + (auto.incompletos ? ` Sin contar ${auto.incompletos} con una sola quincena.` : "");
+  const fijo = hora ? val("vacVh") * hs * (1 + val("vacPct") / 100) : val("vacMes") / 25, variable = (manual ? val("vacVar") : auto.prom) / 25;
   const dia = r2(fijo + variable), bruto = v ? r2(dia * v.dias) : 0;
   const desc = bruto ? descuentos(bruto, 0, true) : [], tot = r2(desc.reduce((s, x) => s + x[2], 0)), neto = r2(bruto - tot);
   const cab = v ? `<div class="ok">Te corresponden <b style="font-size:1.6rem">${v.dias} días corridos</b><br>${esc(v.regla)}</div>` : "";

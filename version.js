@@ -1,10 +1,11 @@
 /* ÚNICO lugar donde cambiás la versión de Mi Recibo.
    Para publicar algo nuevo: cambiá APP_VERSION (por ejemplo "2.3.1") y escribí en APP_NOVEDADES una línea de qué cambió.
    Subí este archivo junto con index.html y sw.js. Lo leen la página y el service worker, y el aviso de actualización muestra las novedades. */
-self.APP_VERSION = "2.7.0";
-self.APP_NOVEDADES = "Nueva pestaña Vacaciones: cuántos días te tocan y cuánta plata es, según la ley.";
+self.APP_VERSION = "2.7.1";
+self.APP_NOVEDADES = "Vacaciones: el promedio de horas extra y nocturnas sale solo del Historial.";
 /* Lista de novedades, de la más nueva a la más vieja: [versión, qué cambió]. Al publicar algo nuevo, agregá arriba una línea con la nueva versión. */
 self.APP_HISTORIAL = [
+  ["2.7.1", "Vacaciones: el promedio de horas extra y nocturnas sale solo del Historial."],
   ["2.7.0", "Nueva pestaña Vacaciones: cuántos días te tocan y cuánta plata es, según la ley."],
   ["2.6.5", "Recorrido para quien entra por primera vez. «Por hora» suma el nocturno y avisa las horas que te faltan."],
   ["2.6.4", "El aviso de Recursos Humanos se ve más claro, con las posibles causas en lista."],
