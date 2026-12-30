@@ -66,7 +66,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.45 var(--
 @media(max-width:600px){.cobroActs>*{flex:1 1 100%!important;width:100%}}
 .tabs{position:sticky;top:0;z-index:20;background:var(--paper);padding:8px 16px 10px}
 .tabs-in{max-width:1040px;margin:0 auto}
-.tabs-in div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--fill);border-radius:13px;padding:4px}
+.tabs-in div{display:grid;grid-template-columns:repeat(5,auto);gap:4px;background:var(--fill);border-radius:13px;padding:4px}
 .tabs button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--mut);font:600 .9rem var(--sans);cursor:pointer;padding:0 2px}
 .tabs button.on{background:var(--on);color:var(--ink);box-shadow:0 1px 3px #0003}
 @media(min-width:900px){.tabs-in div{max-width:640px}}
@@ -436,6 +436,7 @@ input:disabled{opacity:.45}
   .top,.tabs-in,main{max-width:1760px}
   .stage{grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:72px}
 }
+@media(max-width:480px){.tabs-in button{font-size:.76rem;padding-left:2px;padding-right:2px}}
 </style>
 </head>
 <body>
@@ -553,6 +554,7 @@ window.addEventListener("load", function () { setTimeout(function () { try {
 <nav class="tabs" aria-label="Qué querés calcular"><div class="tabs-in"><div>
   <button class="on" data-tab="S">Sueldo</button>
   <button data-tab="C">Aguinaldo</button>
+  <button data-tab="V">Vacaciones</button>
   <button data-tab="H">Historial</button>
   <button data-tab="P">Paritarias</button>
 </div></div></nav>
@@ -770,6 +772,35 @@ window.addEventListener("load", function () { setTimeout(function () { try {
 </div>
 
 <!-- ============================ SAC ============================ -->
+<div class="stage" id="tab-vac" hidden>
+  <div class="out">
+    <section class="hero" id="heroV" aria-live="polite">
+      <div class="h-top"><b id="heroLblV">Vacaciones netas</b><span id="heroPerV"></span></div>
+      <div class="h-amt" id="heroValV"></div>
+      <div class="split"><i class="s-net" id="sNetV"></i><i class="s-desc" id="sDescV"></i></div>
+      <p class="h-note" id="heroNoteV"></p>
+    </section>
+    <section class="sheet"><div class="paper"><div id="vacDetalle"></div></div></section>
+  </div>
+  <form class="form" onsubmit="return false" autocomplete="off">
+    <section class="grp">
+      <h2>Tus días</h2>
+      <div class="fld" id="f_vacAnio"><label for="vacAnio">Vacaciones del año</label><input id="vacAnio" type="number" min="2000" max="2100" inputmode="numeric"></div>
+      <div class="fld" id="f_vacIngreso"><label for="vacIngreso">Fecha de ingreso</label><input id="vacIngreso" type="date"></div>
+      <div class="fld" id="f_vacTrab"><label for="vacTrab">Días trabajados en el año (solo si entraste ese año; vacío = los calcula)</label><input id="vacTrab" inputmode="decimal"></div>
+    </section>
+    <section class="grp">
+      <h2>Tu sueldo</h2>
+      <button type="button" class="btn2" id="vacTraer">Traer de mi sueldo</button>
+      <div class="fld"><label for="vacTipo">Cómo te pagan</label><select id="vacTipo"><option value="hora">Por hora (jornal)</option><option value="mes">Mensual</option></select></div>
+      <div class="fld" id="f_vacVh"><label for="vacVh">Valor de la hora</label><input id="vacVh" inputmode="decimal"></div>
+      <div class="fld" id="f_vacHs"><label for="vacHs">Horas por día (máximo 9)</label><input id="vacHs" inputmode="decimal"></div>
+      <div class="fld" id="f_vacPct"><label for="vacPct">Antigüedad + presentismo + premio, en %</label><input id="vacPct" inputmode="decimal"></div>
+      <div class="fld" id="f_vacMes"><label for="vacMes">Sueldo bruto mensual (con antigüedad)</label><input id="vacMes" inputmode="decimal"></div>
+      <div class="fld" id="f_vacVar"><label for="vacVar">Promedio por mes de extras y otros variables (últimos 6 o 12 meses)</label><input id="vacVar" inputmode="decimal"></div>
+    </section>
+  </form>
+</div>
 <div class="stage" id="tab-sac" hidden>
   <div class="out">
     <section class="hero" id="heroC" aria-live="polite">
@@ -965,12 +996,12 @@ function publicar(pre, d) {
   if (pre === TAB) { $("barTxt").textContent = d.lbl; $("barVal").textContent = money(d.neto); barra(); }
 }
 function barra() {
-  if (TAB === "H" || TAB === "P") { $("bar").hidden = true; return; }
+  if (TAB === "H" || TAB === "P" || TAB === "V") { $("bar").hidden = true; return; }
   const h = $(TAB === "S" ? "heroS" : "heroC");
   $("bar").hidden = !(innerWidth < 900 && h.getBoundingClientRect().bottom < 0);
 }
 addEventListener("scroll", barra, {passive: true});
-addEventListener("resize", () => { fitAmt($("heroValS")); fitAmt($("heroValC")); barra(); });
+addEventListener("resize", () => { fitAmt($("heroValS")); fitAmt($("heroValC")); fitAmt($("heroValV")); barra(); });
 
 // ---------- descuentos (iguales a los de la app) ----------
 // código del concepto en el recibo: el guardado, o el de los valores originales si el nombre coincide
@@ -1919,11 +1950,60 @@ document.querySelectorAll(".seg").forEach(seg => {
 
 // ---------- pestañas y eventos ----------
 function pintarParitarias() { asegurarPerfiles(); const P = perfilActual(); $("parPerfil").textContent = P ? "Perfil: " + P.nombre + ". Los aumentos se aplican a los conceptos de ese perfil." : ""; pintarAum(); }
+// ---------- vacaciones (LCT arts. 150 a 155; la Ley 27.802 solo cambió el 154) ----------
+const VAC_IDS = ["vacAnio", "vacIngreso", "vacTrab", "vacTipo", "vacVh", "vacHs", "vacPct", "vacMes", "vacVar"];
+function habiles(a, b) { let n = 0; for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++; return n; }
+// días corridos según la antigüedad al 31/12 (art. 150); con menos de medio año trabajado, 1 cada 20 (art. 153)
+function diasVacaciones(ingreso, anio, trabajados) {
+  const ing = new Date(ingreso + "T00:00:00"), fin = new Date(anio, 11, 31);
+  if (!ingreso || isNaN(ing) || ing > fin) return null;
+  if (ing.getFullYear() === anio) {
+    const t = trabajados === "" ? habiles(ing, fin) : num(trabajados);
+    if (t < habiles(new Date(anio, 0, 1), fin) / 2) return {dias: Math.floor(t / 20), regla: `1 día cada 20 trabajados (${t} días)`};
+  }
+  const pasa = n => new Date(ing.getFullYear() + n, ing.getMonth(), ing.getDate()) < fin;
+  return pasa(20) ? {dias: 35, regla: "más de 20 años de antigüedad"} : pasa(10) ? {dias: 28, regla: "de 10 a 20 años"}
+    : pasa(5) ? {dias: 21, regla: "de 5 a 10 años"} : {dias: 14, regla: "hasta 5 años"};
+}
+function pintarVac() {
+  if (!$("vacAnio").value) $("vacAnio").value = new Date().getFullYear();
+  const hora = $("vacTipo").value === "hora";
+  ["vacVh", "vacHs", "vacPct"].forEach(i => $("f_" + i).hidden = !hora); $("f_vacMes").hidden = hora;
+  const anio = parseInt($("vacAnio").value) || new Date().getFullYear(), v = diasVacaciones($("vacIngreso").value, anio, $("vacTrab").value.trim());
+  const per = "Vacaciones " + anio, hs = Math.min(num($("vacHs").value, 8), 9);
+  const fijo = hora ? val("vacVh") * hs * (1 + val("vacPct") / 100) : val("vacMes") / 25, variable = val("vacVar") / 25;
+  const dia = r2(fijo + variable), bruto = v ? r2(dia * v.dias) : 0;
+  const desc = bruto ? descuentos(bruto, 0, true) : [], tot = r2(desc.reduce((s, x) => s + x[2], 0)), neto = r2(bruto - tot);
+  const cab = v ? `<div class="ok">Te corresponden <b style="font-size:1.6rem">${v.dias} días corridos</b><br>${esc(v.regla)}</div>` : "";
+  $("vacDetalle").innerHTML = !v || !bruto
+    ? cab + `<div class="aviso">${v ? "Cargá tu sueldo para ver cuánta plata es." : "Cargá tu fecha de ingreso para ver tus días."}</div>`
+    : cab + recibo("Vacaciones estimadas", per, `<p class="p-g">Haberes con descuento</p>${filas([["Vacaciones", `${v.dias} días × ${money(dia)}`, bruto]], "")}`, tot, desc, neto, "Vacaciones netas")
+      + `<p class="nota">Se pagan antes de salir. No son un extra entero: reemplazan el sueldo de esos días. Es una estimación: tu convenio o tu liquidación pueden diferir.${hora ? "" : " El mensual se divide por 25, por eso el día de vacaciones vale más que el común."}</p>`;
+  publicar("V", {lbl: "Vacaciones netas", per, neto, bruto, desc: tot});
+}
+function abrirVac() {
+  if (!$("vacIngreso").value) $("vacIngreso").value = $("sacIngreso").value || S.pdf.ingreso || "";
+  if (!$("vacHs").value) $("vacHs").value = "9";
+  pintarVac();
+}
+const guardarVac = () => { S.vac = Object.fromEntries(VAC_IDS.map(i => [i, $(i).value])); guardar(null, true); };
+VAC_IDS.forEach(i => { if (S.vac && S.vac[i] != null) $(i).value = S.vac[i]; });
+$("tab-vac").addEventListener("input", () => { pintarVac(); guardarVac(); });
+$("vacTraer").onclick = () => {
+  const c = calcSueldo(), modo = $("modo").value, txt = x => x ? String(r2(x)).replace(".", ",") : "";
+  if (modo === "mes") { $("vacTipo").value = "mes"; $("vacMes").value = txt(val("basico") * (1 + val("antigM") / 100 * val("anios"))); }
+  else {
+    $("vacTipo").value = "hora"; $("vacVh").value = txt(c.basicoJ);
+    $("vacPct").value = txt(c.rem.filter(x => /antig|present|premio|camcul/i.test(x[0]) && typeof x[4] === "number").reduce((s, x) => s + x[4], 0));
+  }
+  pintarVac(); guardarVac();
+};
+
 function todo() { pintarSueldo(); pintarSac(); if (typeof pintarAum === "function" && (TAB === "P" || $("modo").value === "gen")) pintarAum(); }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   TAB = b.dataset.tab;
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  $("tab-sueldo").hidden = TAB !== "S"; $("tab-sac").hidden = TAB !== "C"; $("tab-hist").hidden = TAB !== "H"; $("tab-par").hidden = TAB !== "P"; if (TAB === "H") pintarHist(); if (TAB === "P") pintarParitarias();
+  $("tab-sueldo").hidden = TAB !== "S"; $("tab-sac").hidden = TAB !== "C"; $("tab-hist").hidden = TAB !== "H"; $("tab-par").hidden = TAB !== "P"; $("tab-vac").hidden = TAB !== "V"; if (TAB === "V") abrirVac(); if (TAB === "H") pintarHist(); if (TAB === "P") pintarParitarias();
   todo(); window.scrollTo(0, 0); barra();
 });
 $("modo").onchange = () => {
